@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { GamePlayMode, DisputeMode } from '../types';
-import { X, Sliders, Users, User, Clock, Award, Check, Gamepad2 } from 'lucide-react';
+import { X, Sliders, Users, User, Clock, Award, Check, Gamepad2, RotateCcw } from 'lucide-react';
 
 export interface RoomSettings {
   participationMode: 'equipes' | 'individual';
@@ -17,6 +17,8 @@ interface Props {
   sessionId: string;
   initialSettings: RoomSettings;
   canConfigureDispute?: boolean;
+  hasAnyScore?: boolean;
+  onResetScores?: () => void;
   onApplySettings: (settings: RoomSettings) => void;
 }
 
@@ -26,6 +28,8 @@ export const RoomConfigModal: React.FC<Props> = ({
   sessionId,
   initialSettings,
   canConfigureDispute = true,
+  hasAnyScore = false,
+  onResetScores,
   onApplySettings,
 }) => {
   const [participationMode, setParticipationMode] = useState<'equipes' | 'individual'>(
@@ -36,6 +40,7 @@ export const RoomConfigModal: React.FC<Props> = ({
   const [disputeMode, setDisputeMode] = useState<DisputeMode>(initialSettings.disputeMode || 'direto');
   const [questionDuration, setQuestionDuration] = useState<number>(initialSettings.questionDuration);
   const [pointsPerCorrect, setPointsPerCorrect] = useState<number>(initialSettings.pointsPerCorrect);
+  const [scoresResetDone, setScoresResetDone] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -45,6 +50,7 @@ export const RoomConfigModal: React.FC<Props> = ({
       setDisputeMode(initialSettings.disputeMode || 'direto');
       setQuestionDuration(initialSettings.questionDuration);
       setPointsPerCorrect(initialSettings.pointsPerCorrect);
+      setScoresResetDone(false);
     }
   }, [isOpen, initialSettings]);
 
@@ -271,6 +277,38 @@ export const RoomConfigModal: React.FC<Props> = ({
                 </button>
               ))}
             </div>
+          </div>
+        )}
+
+        {onResetScores && (
+          <div className="p-3.5 rounded-2xl bg-rose-950/25 border border-rose-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div className="text-xs font-black text-rose-200 flex items-center gap-1.5">
+                <RotateCcw className="w-3.5 h-3.5 text-rose-400" />
+                Pontuação das Equipes
+              </div>
+              <p className="text-[11px] text-slate-400 mt-0.5">
+                Zera pontos, acertos, combos e brindes das equipes atuais sem remover os participantes.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={scoresResetDone}
+              onClick={() => {
+                onResetScores();
+                setScoresResetDone(true);
+              }}
+              className={`shrink-0 px-3.5 py-2 rounded-xl text-xs font-black border transition flex items-center justify-center gap-1.5 active:scale-95 ${
+                scoresResetDone
+                  ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300 cursor-default'
+                  : hasAnyScore
+                  ? 'bg-rose-600 hover:bg-rose-500 border-rose-400 text-white shadow-lg'
+                  : 'bg-slate-800 hover:bg-slate-700 border-slate-600 text-slate-200'
+              }`}
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              {scoresResetDone ? 'Pontuações Zeradas!' : 'Zerar Pontuações'}
+            </button>
           </div>
         )}
 

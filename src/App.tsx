@@ -997,6 +997,28 @@ export function App() {
     setStage('podium');
   };
 
+  // Reset only team scores/stats (keeps teams & participants intact)
+  const handleResetScores = () => {
+    const zeroedTeams = teams.map(t => ({
+      ...t,
+      points: 0,
+      candies: 0,
+      chocolates: 0,
+      answersCorrect: 0,
+      answersWrong: 0,
+      streak: 0,
+      isWinner: false,
+      powerUpsUsed: undefined,
+    }));
+    updateTeamsState(zeroedTeams);
+    setRoundLogs([]);
+    lastSyncedLogsCountRef.current = 0;
+    setCurrentQuestionIndex(0);
+    setIsPassed(false);
+    setIsTiebreaker(false);
+    showAlert('Pontuações das equipes zeradas com sucesso!', 'success');
+  };
+
   // Reset Game
   const handleResetGame = async () => {
     await dbService.resetGame(sessionId);
@@ -1403,6 +1425,8 @@ export function App() {
             onClose={() => setIsRoomConfigOpen(false)}
             sessionId={sessionId}
             canConfigureDispute={canConfigureDispute}
+            hasAnyScore={teams.some(t => t.points > 0 || t.answersCorrect > 0 || t.answersWrong > 0 || t.candies > 0 || t.chocolates > 0)}
+            onResetScores={handleResetScores}
             initialSettings={{
               participationMode,
               teamCount: Math.max(2, Math.min(6, teams.length)),

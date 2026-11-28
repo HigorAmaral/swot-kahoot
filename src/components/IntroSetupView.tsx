@@ -296,7 +296,7 @@ export const IntroSetupView: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={onShuffleQuestions}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-300 hover:text-white text-xs font-bold transition"
+                className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-300 hover:text-white text-xs font-bold transition active:scale-95"
                 title="Embaralhar ordem das perguntas e alternativas"
               >
                 <Shuffle className="w-3.5 h-3.5 text-cyan-400" />
@@ -308,11 +308,11 @@ export const IntroSetupView: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={onOpenDynamicGuide}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-pink-500/15 hover:bg-pink-500/25 border border-pink-400/40 text-pink-300 text-xs font-bold transition"
+                className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-2xl bg-pink-500/15 hover:bg-pink-500/25 border border-pink-400/40 text-pink-300 text-xs font-bold transition active:scale-95"
                 title="Ver Roteiro da Dinâmica de Sala"
               >
                 <HelpCircle className="w-3.5 h-3.5" />
-                Guia da Dinâmica
+                Guia
               </button>
             )}
 

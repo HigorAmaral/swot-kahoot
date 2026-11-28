@@ -25,6 +25,7 @@ export interface SavedQuiz {
   playsCount?: number;
   category?: string;
   ownerAvatar?: string;
+  recommendedTeamCount?: number;
 }
 
 export interface Participant {

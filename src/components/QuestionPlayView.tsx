@@ -191,9 +191,9 @@ export const QuestionPlayView: React.FC<Props> = ({
   const speedBonusPreview = Math.min(500, Math.max(0, timeLeft * 15));
 
   return (
-    <div className="flex flex-col items-center justify-between min-h-[calc(100vh-150px)] w-full max-w-7xl mx-auto p-2.5 sm:p-4 lg:p-6 xl:p-8 animate-fade-in">
+    <div className="flex flex-col items-center justify-between min-h-[calc(100dvh-156px)] w-full max-w-7xl mx-auto p-2 sm:p-4 lg:p-6 xl:p-8 animate-fade-in">
       {/* Progress Bar */}
-      <div className="w-full mb-3">
+      <div className="w-full mb-2.5 sm:mb-3">
         <div className="flex items-center justify-between text-[11px] sm:text-xs font-black text-slate-400 mb-1.5 px-1">
           <span>PERGUNTA {questionIndex + 1} DE {totalQuestions}</span>
           <span className="text-emerald-400">{progressPercent}% concluído</span>
@@ -207,10 +207,10 @@ export const QuestionPlayView: React.FC<Props> = ({
       </div>
 
       {/* Top Bar: Category & Timer Controls */}
-      <div className="w-full flex flex-wrap items-center justify-between gap-3 mb-4 lg:bg-slate-900/60 lg:border lg:border-slate-800/80 lg:p-2.5 lg:rounded-2xl">
+      <div className="w-full flex flex-wrap items-center justify-between gap-2 sm:gap-3 mb-3 sm:mb-4 lg:bg-slate-900/60 lg:border lg:border-slate-800/80 lg:p-2.5 lg:rounded-2xl">
         {/* Category & Theme Badge */}
-        <div className="flex items-center gap-2">
-          <span className="px-3.5 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 shadow-sm">
+        <div className="flex items-center gap-2 max-w-full">
+          <span className="px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-black uppercase tracking-wider bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 shadow-sm truncate max-w-[240px] sm:max-w-none">
             {question.category}
           </span>
           {question.swotQuadrant && (
@@ -221,17 +221,17 @@ export const QuestionPlayView: React.FC<Props> = ({
         </div>
 
         {/* Turn Indicator */}
-        <div className="flex flex-wrap items-center gap-2 px-3 sm:px-4 py-1.5 rounded-2xl bg-slate-950/90 border border-slate-700/80 shadow-md">
+        <div className="w-full sm:w-auto flex flex-wrap items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 rounded-2xl bg-slate-950/90 border border-slate-700/80 shadow-md">
           <span className="text-xs text-slate-400 font-semibold">Vez:</span>
           {allTeams && onSelectAnsweringTeam ? (
-            <div className="flex flex-wrap items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1.5">
               {allTeams.map(t => (
                 <button
                   key={t.id}
                   onClick={() => onSelectAnsweringTeam(t.id)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-black transition ${
+                  className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-black transition active:scale-95 ${
                     answeringTeam.id === t.id
-                      ? `${t.bgClass} text-white ring-2 ring-white scale-105 shadow`
+                      ? `${t.bgClass} text-white ring-2 ring-white shadow`
                       : 'bg-slate-900/80 text-slate-400 hover:text-white'
                   }`}
                   title={`Passar a vez para ${t.name}`}
@@ -339,7 +339,7 @@ export const QuestionPlayView: React.FC<Props> = ({
       </div>
 
       {/* Central Question Box */}
-      <div className="relative w-full glass-card border-2 border-cyan-500/30 rounded-2xl sm:rounded-3xl p-5 pt-7 sm:p-7 sm:pt-9 md:p-9 lg:p-10 shadow-2xl text-center mt-4 mb-4 sm:mb-6 flex flex-col items-center justify-center min-h-[140px] sm:min-h-[180px] lg:min-h-[210px]">
+      <div className="relative w-full glass-card border-2 border-cyan-500/30 rounded-2xl sm:rounded-3xl p-4 pt-7 sm:p-7 sm:pt-9 md:p-9 lg:p-10 shadow-2xl text-center mt-3 sm:mt-4 mb-3.5 sm:mb-6 flex flex-col items-center justify-center min-h-[125px] sm:min-h-[180px] lg:min-h-[210px]">
         {/* Animated Mascot Peeking on Corner of Question Box */}
         <div className="hidden sm:flex items-center gap-1 absolute -top-11 right-6 z-20">
           <MascotDetail
@@ -371,7 +371,7 @@ export const QuestionPlayView: React.FC<Props> = ({
           </div>
         )}
 
-        <h2 className="text-base sm:text-xl md:text-3xl lg:text-4xl font-black text-white leading-snug tracking-tight max-w-5xl mt-3 sm:mt-2 text-glow">
+        <h2 className="text-base sm:text-xl md:text-3xl lg:text-4xl font-black text-white leading-snug tracking-tight max-w-5xl mt-2 text-glow">
           {question.question}
         </h2>
 
@@ -393,7 +393,7 @@ export const QuestionPlayView: React.FC<Props> = ({
           </div>
         )}
 
-        <div className="mt-4 flex items-center gap-2.5 text-[11px] sm:text-xs font-bold text-slate-400">
+        <div className="mt-3 sm:mt-4 flex items-center gap-2.5 text-[11px] sm:text-xs font-bold text-slate-400">
           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900/80 border border-slate-700/80 text-amber-300">
             <Zap className="w-3.5 h-3.5" /> Bônus de velocidade atual: +{speedBonusPreview} pts
           </span>
@@ -416,7 +416,7 @@ export const QuestionPlayView: React.FC<Props> = ({
       </div>
 
       {/* 4 Kahoot Answer Options (2x2 Grid) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 lg:gap-5 w-full mb-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-4 lg:gap-5 w-full mb-3 sm:mb-4">
         {question.options.map((opt, idx) => {
           const isSelected = selectedOption === idx;
           const isEliminated = eliminatedIndices.includes(idx);
@@ -427,7 +427,7 @@ export const QuestionPlayView: React.FC<Props> = ({
               key={idx}
               disabled={selectedOption !== null || isEliminated}
               onClick={() => handleSelect(idx)}
-              className={`kahoot-option-card relative flex items-center gap-3.5 sm:gap-4 lg:gap-5 p-4 sm:p-5 md:p-6 lg:p-7 lg:min-h-[108px] rounded-2xl lg:rounded-3xl text-left font-bold text-sm sm:text-lg md:text-xl lg:text-2xl text-white transform transition-all active:scale-[0.98] ${
+              className={`kahoot-option-card relative flex items-center gap-3 sm:gap-4 lg:gap-5 p-3.5 sm:p-5 md:p-6 lg:p-7 min-h-[64px] sm:min-h-[84px] lg:min-h-[108px] rounded-2xl lg:rounded-3xl text-left font-bold text-sm sm:text-lg md:text-xl lg:text-2xl text-white transform transition-all active:scale-[0.98] ${
                 opt.color
               } ${
                 isEliminated

@@ -34,6 +34,7 @@ const CATEGORIES = [
   'Todos',
   '🏆 Hall da Fama',
   '⭐ Favoritos',
+  'Bíblia Evangélica',
   'Programação',
   'Frontend & Web',
   'Backend & APIs',
@@ -45,6 +46,7 @@ const CATEGORIES = [
   'Geral',
 ];
 const PUBLISH_CATEGORIES = [
+  'Bíblia Evangélica',
   'Programação',
   'Frontend & Web',
   'Backend & APIs',
@@ -393,26 +395,26 @@ export const CommunityModal: React.FC<Props> = ({
                   value={search}
                   onChange={e => setSearch(e.target.value)}
                   placeholder="Buscar Kahoots da comunidade por título, @autor ou tema..."
-                  className="w-full bg-slate-950 border border-slate-700 focus:border-cyan-400 rounded-xl pl-9 pr-3 py-2.5 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none"
+                  className="w-full bg-slate-950 border border-slate-700 focus:border-cyan-400 rounded-xl pl-9 pr-3 py-2.5 text-base sm:text-sm text-white placeholder-slate-500 focus:outline-none"
                 />
               </div>
               <button
                 type="button"
                 onClick={() => loadCommunity(search, selectedCategory)}
-                className="px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition shrink-0"
+                className="px-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition shrink-0 min-h-[42px]"
                 title="Atualizar comunidade"
               >
                 <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
               </button>
             </div>
 
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex sm:flex-wrap gap-1.5 overflow-x-auto sm:overflow-visible pb-1 sm:pb-0 scrollbar-none -mx-1 px-1">
               {CATEGORIES.map(cat => (
                 <button
                   key={cat}
                   type="button"
                   onClick={() => setSelectedCategory(cat)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                  className={`shrink-0 whitespace-nowrap px-3.5 py-2 sm:py-1.5 rounded-xl text-xs font-bold transition active:scale-95 ${
                     selectedCategory === cat
                       ? 'bg-cyan-500 text-slate-950 font-black'
                       : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800'

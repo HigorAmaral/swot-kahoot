@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { Team, DisputeMode, GameStage, Participant, RoundLog, Question, UserAccount, SavedQuiz } from './types';
 import { questionsData } from './data/questions';
+import { communitySeedQuizzes } from './data/communityQuizzes';
 import { sound } from './utils/sound';
 import { dbService, getSessionId, setSessionId, generateRoomPin } from './services/db';
 
@@ -285,6 +286,20 @@ export function App() {
         shareCode,
         ownerUsername: ownerUsername || currentUser?.username,
       });
+    }
+    const seedQuiz = shareCode ? communitySeedQuizzes.find(q => q.shareCode === shareCode) : undefined;
+    if (seedQuiz?.recommendedTeamCount === 2) {
+      setParticipationMode('equipes');
+      if (teams.length > 2 && teams.slice(2).every(t => t.participants.length === 0)) {
+        const twoTeams = teams.slice(0, 2);
+        updateTeamsState(twoTeams);
+        if (!twoTeams.some(t => t.id === answeringTeamId)) {
+          setAnsweringTeamId(twoTeams[0].id);
+        }
+        if (!twoTeams.some(t => t.id === disputeWinnerId)) {
+          setDisputeWinnerId(twoTeams[0].id);
+        }
+      }
     }
     setQuizzesRefreshKey(prev => prev + 1);
     try {

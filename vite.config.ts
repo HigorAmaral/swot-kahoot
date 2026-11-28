@@ -8,6 +8,9 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
+          if (id.includes('src/data/communityQuizzes')) {
+            return 'community-quizzes';
+          }
           if (id.includes('node_modules/pdfjs-dist')) {
             return 'pdfjs';
           }

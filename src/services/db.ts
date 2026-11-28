@@ -1,5 +1,12 @@
 import { Team, Participant, RoundLog, UserAccount, SavedQuiz, Question } from '../types';
-import { communitySeedQuizzes } from '../data/communityQuizzes';
+
+let cachedSeedQuizzes: SavedQuiz[] | null = null;
+async function getCommunitySeedQuizzes(): Promise<SavedQuiz[]> {
+  if (cachedSeedQuizzes) return cachedSeedQuizzes;
+  const mod = await import('../data/communityQuizzes');
+  cachedSeedQuizzes = mod.communitySeedQuizzes;
+  return cachedSeedQuizzes;
+}
 
 export const SESSION_KEY = 'swot_session_id';
 const LOCAL_TEAMS_KEY = 'swot_local_teams';
@@ -485,7 +492,8 @@ export class DatabaseService {
     const term = search?.trim().toLowerCase() || '';
     const existingCodes = new Set(dbQuizzes.map(q => q.shareCode));
 
-    const filteredSeeds = communitySeedQuizzes
+    const seedQuizzes = await getCommunitySeedQuizzes();
+    const filteredSeeds = seedQuizzes
       .filter(q => !existingCodes.has(q.shareCode))
       .map(q => {
         const extra = stats[q.shareCode];
@@ -543,7 +551,7 @@ export class DatabaseService {
 
   // Like a Community Quiz
   async likeCommunityQuiz(shareCode: string): Promise<{ success: boolean; likesCount?: number }> {
-    const seed = communitySeedQuizzes.find(q => q.shareCode === shareCode);
+    const seed = (await getCommunitySeedQuizzes()).find(q => q.shareCode === shareCode);
     if (seed) {
       const stats = getSeedStats();
       const cur = stats[shareCode] || { likes: 0, plays: 0 };
@@ -569,7 +577,7 @@ export class DatabaseService {
 
   // Increment Community Quiz play count
   async incrementQuizPlay(shareCode: string): Promise<void> {
-    const seed = communitySeedQuizzes.find(q => q.shareCode === shareCode);
+    const seed = (await getCommunitySeedQuizzes()).find(q => q.shareCode === shareCode);
     if (seed) {
       const stats = getSeedStats();
       const cur = stats[shareCode] || { likes: 0, plays: 0 };
@@ -594,7 +602,7 @@ export class DatabaseService {
     username: string,
     displayName: string
   ): Promise<{ success: boolean; quiz?: SavedQuiz; error?: string }> {
-    const seed = communitySeedQuizzes.find(q => q.shareCode === shareCode);
+    const seed = (await getCommunitySeedQuizzes()).find(q => q.shareCode === shareCode);
     if (seed) {
       return this.saveQuiz(username, displayName, `${seed.title} (Cópia)`, seed.questions);
     }
@@ -621,7 +629,7 @@ export class DatabaseService {
   // Get Shared Quiz by Code
   async getQuizByCode(code: string): Promise<{ success: boolean; quiz?: SavedQuiz; error?: string }> {
     const cleanCode = code.trim().toUpperCase().replace(/^.*QUIZ=/i, '');
-    const seed = communitySeedQuizzes.find(q => q.shareCode === cleanCode);
+    const seed = (await getCommunitySeedQuizzes()).find(q => q.shareCode === cleanCode);
 
     try {
       const res = await fetch(`/api/db?type=quiz&code=${encodeURIComponent(cleanCode)}`);

@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { Team, DisputeMode, GameStage, Participant, RoundLog, Question, UserAccount, SavedQuiz } from './types';
 import { questionsData } from './data/questions';
-import { communitySeedQuizzes } from './data/communityQuizzes';
 import { sound } from './utils/sound';
 import { dbService, getSessionId, setSessionId, generateRoomPin } from './services/db';
 
@@ -295,7 +294,7 @@ export function App() {
         ownerUsername: ownerUsername || currentUser?.username,
       });
     }
-    const seedQuiz = shareCode ? communitySeedQuizzes.find(q => q.shareCode === shareCode) : undefined;
+    const isTwoTeamBibleQuiz = newQuestions.some(q => q.category === 'Bíblia Evangélica');
     const baseTeams = teams.map(t => ({
       ...t,
       points: 0,
@@ -307,7 +306,7 @@ export function App() {
       isWinner: false,
       powerUpsUsed: undefined,
     }));
-    if (seedQuiz?.recommendedTeamCount === 2) {
+    if (isTwoTeamBibleQuiz) {
       setParticipationMode('equipes');
       if (baseTeams.length > 2 && baseTeams.slice(2).every(t => t.participants.length === 0)) {
         const twoTeams = baseTeams.slice(0, 2);
@@ -411,6 +410,7 @@ export function App() {
 
     const syncWithDb = async () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
       if (isSyncingRef.current) return;
       isSyncingRef.current = true;
       try {
@@ -419,10 +419,13 @@ export function App() {
         setIsDbConnected(true);
 
         if (data.session?.host_username) {
-          setRoomHost({
-            username: data.session.host_username,
-            displayName: data.session.host_name || data.session.host_username,
-          });
+          const nextUser = data.session.host_username;
+          const nextName = data.session.host_name || nextUser;
+          setRoomHost(prev =>
+            prev?.username === nextUser && prev?.displayName === nextName
+              ? prev
+              : { username: nextUser, displayName: nextName }
+          );
         }
         if (
           participationMode === 'equipes' &&

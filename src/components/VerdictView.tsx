@@ -8,6 +8,7 @@ import { MascotDetail } from './ArenaMascot';
 interface Props {
   question: Question;
   selectedIndex: number; // -1 for timeout
+  pointsAwarded?: number;
   answeringTeam: Team;
   disputeWinnerTeam: Team;
   isPassed: boolean;
@@ -21,6 +22,7 @@ interface Props {
 export const VerdictView: React.FC<Props> = ({
   question,
   selectedIndex,
+  pointsAwarded,
   answeringTeam,
   disputeWinnerTeam,
   isPassed,
@@ -98,7 +100,8 @@ export const VerdictView: React.FC<Props> = ({
         <p className="text-base sm:text-lg md:text-xl font-bold text-slate-200 mt-1">
           {isCorrect ? (
             <span>
-              A equipe <strong className="text-emerald-300 underline">{answeringTeam.name}</strong> faturou <strong>1.000 pontos</strong> e garantiu o brinde!
+              A equipe <strong className="text-emerald-300 underline">{answeringTeam.name}</strong> faturou{' '}
+              <strong>{(pointsAwarded ?? 1000).toLocaleString('pt-BR')} pontos</strong> e garantiu o brinde!
             </span>
           ) : (
             <span>
@@ -124,7 +127,11 @@ export const VerdictView: React.FC<Props> = ({
                 Mesa / Grupo de Comando: Entregar Brinde Físico!
               </div>
               <div className="text-xs sm:text-sm font-extrabold text-white">
-                {brindeAwarded === 'chocolate' ? '1 Chocolate entregue!' : '1 Bala entregue para a equipe!'}
+                {brindeAwarded === 'chocolate'
+                  ? '1 Chocolate entregue!'
+                  : brindeAwarded === 'candy'
+                  ? '1 Bala entregue para a equipe!'
+                  : 'Toque abaixo se desejar entregar um brinde'}
               </div>
             </div>
             <div className="flex flex-wrap justify-center gap-1.5 sm:ml-2">
@@ -188,9 +195,9 @@ export const VerdictView: React.FC<Props> = ({
         <p className="text-slate-200 text-base md:text-lg leading-relaxed font-medium">
           {question.explanation}
         </p>
-        <div className="mt-3 pt-3 border-t border-slate-700/60 flex flex-wrap items-center justify-between text-xs text-slate-400">
+        <div className="mt-3 pt-3 border-t border-slate-700/60 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
           <span><strong>Tema:</strong> {question.category}</span>
-          <span><strong>Aplicação no Paper TI:</strong> InovaTech Soluções Digitais</span>
+          <span><strong>Referência:</strong> {question.caseRelation || 'Quiz Interativo ArenaQuiz'}</span>
         </div>
       </div>
 
@@ -200,15 +207,26 @@ export const VerdictView: React.FC<Props> = ({
         {!isCorrect && (
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-slate-400 font-bold">Repassar para outra equipe da sala:</span>
-            {allTeams.filter(t => t.id !== answeringTeam.id).map(other => (
-              <button
-                key={other.id}
-                onClick={() => onReassignAnswer(other.id, true)}
-                className="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-bold text-white border border-slate-500 transition"
-              >
-                Dar ponto p/ {other.name}
-              </button>
-            ))}
+            {allTeams.filter(t => t.id !== answeringTeam.id).map(other => {
+              const alreadyAwarded = awardedExtraIds.includes(other.id);
+              return (
+                <button
+                  key={other.id}
+                  disabled={alreadyAwarded}
+                  onClick={() => {
+                    setAwardedExtraIds(prev => [...prev, other.id]);
+                    onReassignAnswer(other.id, true);
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition ${
+                    alreadyAwarded
+                      ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300 cursor-default'
+                      : 'bg-slate-700 hover:bg-slate-600 text-white border-slate-500'
+                  }`}
+                >
+                  {alreadyAwarded ? `✓ Ponto p/ ${other.name}` : `Dar ponto p/ ${other.name}`}
+                </button>
+              );
+            })}
           </div>
         )}
 

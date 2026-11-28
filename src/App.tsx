@@ -289,10 +289,21 @@ export function App() {
       });
     }
     const seedQuiz = shareCode ? communitySeedQuizzes.find(q => q.shareCode === shareCode) : undefined;
+    const baseTeams = teams.map(t => ({
+      ...t,
+      points: 0,
+      candies: 0,
+      chocolates: 0,
+      answersCorrect: 0,
+      answersWrong: 0,
+      streak: 0,
+      isWinner: false,
+      powerUpsUsed: undefined,
+    }));
     if (seedQuiz?.recommendedTeamCount === 2) {
       setParticipationMode('equipes');
-      if (teams.length > 2 && teams.slice(2).every(t => t.participants.length === 0)) {
-        const twoTeams = teams.slice(0, 2);
+      if (baseTeams.length > 2 && baseTeams.slice(2).every(t => t.participants.length === 0)) {
+        const twoTeams = baseTeams.slice(0, 2);
         updateTeamsState(twoTeams);
         if (!twoTeams.some(t => t.id === answeringTeamId)) {
           setAnsweringTeamId(twoTeams[0].id);
@@ -300,8 +311,15 @@ export function App() {
         if (!twoTeams.some(t => t.id === disputeWinnerId)) {
           setDisputeWinnerId(twoTeams[0].id);
         }
+      } else {
+        updateTeamsState(baseTeams);
       }
+    } else {
+      updateTeamsState(baseTeams);
     }
+    setRoundLogs([]);
+    setIsPassed(false);
+    setIsTiebreaker(false);
     setQuizzesRefreshKey(prev => prev + 1);
     try {
       localStorage.setItem('swot_custom_questions', JSON.stringify(newQuestions));
@@ -935,21 +953,38 @@ export function App() {
       sortedByPts[0].points === sortedByPts[1].points;
 
     if (hasTieForFirst) {
-      const tiebreakerQuestion: Question = {
-        id: Date.now(),
-        category: 'Desempate • Morte Súbita',
-        theme: 'CONTROLE',
-        question: 'Em arquitetura de software e sistemas web, qual protocolo garante comunicação criptografada de ponta a ponta entre navegador e servidor?',
-        options: [
-          { text: 'HTTP/1.1 sem TLS', symbol: 'triangle', color: 'bg-kahoot-red' },
-          { text: 'HTTPS (TLS/SSL)', symbol: 'diamond', color: 'bg-kahoot-blue' },
-          { text: 'FTP em texto puro', symbol: 'circle', color: 'bg-kahoot-yellow' },
-          { text: 'Telnet porta 23', symbol: 'square', color: 'bg-kahoot-green' },
-        ],
-        correctIndex: 1,
-        caseRelation: 'Rodada de desempate automática',
-        explanation: 'HTTPS utiliza TLS/SSL para criptografar os dados trafegados entre cliente e servidor.',
-      };
+      const isBibleQuiz = questions.some(q => q.category === 'Bíblia Evangélica');
+      const tiebreakerQuestion: Question = isBibleQuiz
+        ? {
+            id: Date.now(),
+            category: 'Desempate • Bíblia Evangélica',
+            theme: 'CONTROLE',
+            question: 'Qual versículo declara: "Lâmpada para os meus pés é a tua palavra e luz, para os meus caminhos"?',
+            options: [
+              { text: 'Gênesis 1:1', symbol: 'triangle', color: 'bg-kahoot-red' },
+              { text: 'Salmos 119:105', symbol: 'diamond', color: 'bg-kahoot-blue' },
+              { text: 'Provérbios 3:5', symbol: 'circle', color: 'bg-kahoot-yellow' },
+              { text: 'Apocalipse 22:21', symbol: 'square', color: 'bg-kahoot-green' },
+            ],
+            correctIndex: 1,
+            caseRelation: 'Rodada de desempate automática',
+            explanation: 'Salmos 119:105 exalta a Palavra de Deus como lâmpada para os pés e luz para os caminhos do crente.',
+          }
+        : {
+            id: Date.now(),
+            category: 'Desempate • Morte Súbita',
+            theme: 'CONTROLE',
+            question: 'Em arquitetura de software e sistemas web, qual protocolo garante comunicação criptografada de ponta a ponta entre navegador e servidor?',
+            options: [
+              { text: 'HTTP/1.1 sem TLS', symbol: 'triangle', color: 'bg-kahoot-red' },
+              { text: 'HTTPS (TLS/SSL)', symbol: 'diamond', color: 'bg-kahoot-blue' },
+              { text: 'FTP em texto puro', symbol: 'circle', color: 'bg-kahoot-yellow' },
+              { text: 'Telnet porta 23', symbol: 'square', color: 'bg-kahoot-green' },
+            ],
+            correctIndex: 1,
+            caseRelation: 'Rodada de desempate automática',
+            explanation: 'HTTPS utiliza TLS/SSL para criptografar os dados trafegados entre cliente e servidor.',
+          };
       setQuestions(prev => [...prev, tiebreakerQuestion]);
       setCurrentQuestionIndex(prev => prev + 1);
       setIsTiebreaker(true);
@@ -965,9 +1000,22 @@ export function App() {
   // Reset Game
   const handleResetGame = async () => {
     await dbService.resetGame(sessionId);
-    setTeams(initialTeams);
+    const resetTeams = teams.map(t => ({
+      ...t,
+      points: 0,
+      candies: 0,
+      chocolates: 0,
+      answersCorrect: 0,
+      answersWrong: 0,
+      streak: 0,
+      isWinner: false,
+      powerUpsUsed: undefined,
+      participants: [],
+    }));
+    updateTeamsState(resetTeams);
     setRoundLogs([]);
     setCurrentQuestionIndex(0);
+    setIsPassed(false);
     setIsTiebreaker(false);
     setStage('intro');
     mainRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1161,6 +1209,7 @@ export function App() {
             <VerdictView
               question={currentQuestion}
               selectedIndex={lastSelectedIndex}
+              pointsAwarded={roundLogs[0]?.pointsAwarded}
               answeringTeam={answeringTeam}
               disputeWinnerTeam={disputeWinnerTeam}
               isPassed={isPassed}

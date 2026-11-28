@@ -166,8 +166,12 @@ export const QuestionPlayView: React.FC<Props> = ({
   // Handle timeout when timeLeft reaches 0
   useEffect(() => {
     if (selectedOption !== null || timeLeft > 0) return;
-    onAnswerSelected(-1, 0);
-  }, [timeLeft, selectedOption, onAnswerSelected]);
+    onAnswerSelected(-1, 0, {
+      usedFiftyFifty,
+      doublePoints: usedDoublePoints,
+      shield: usedShield,
+    });
+  }, [timeLeft, selectedOption, onAnswerSelected, usedFiftyFifty, usedDoublePoints, usedShield]);
 
   // Timer countdown (single interval per question until answered)
   useEffect(() => {

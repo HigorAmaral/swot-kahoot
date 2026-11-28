@@ -98,6 +98,7 @@ export class DatabaseService {
 
   // Fetch full state
   async loadState(sessionId: string): Promise<{
+    session?: any;
     teams?: any[];
     participants?: Participant[];
     logs?: any[];
@@ -125,6 +126,82 @@ export class DatabaseService {
     } catch {
       this.isConnected = false;
       return null;
+    }
+  }
+
+  // Initialize session and register/fetch room creator
+  async initSession(
+    sessionId: string,
+    title: string = 'Sessão ArenaQuiz',
+    hostUsername?: string,
+    hostName?: string,
+    claimHost: boolean = false
+  ): Promise<{ hostUsername?: string; hostName?: string } | null> {
+    const localKey = `arenaquiz_room_host_${sessionId}`;
+    try {
+      if (claimHost && hostUsername) {
+        localStorage.setItem(localKey, JSON.stringify({ username: hostUsername, displayName: hostName || hostUsername }));
+      }
+    } catch {}
+
+    try {
+      const res = await fetch('/api/db', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'init_session',
+          sessionId,
+          title,
+          hostUsername,
+          hostName,
+          claimHost,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const s = data.session;
+        if (s?.host_username) {
+          const info = { username: s.host_username, displayName: s.host_name || s.host_username };
+          try {
+            localStorage.setItem(localKey, JSON.stringify(info));
+          } catch {}
+          return { hostUsername: info.username, hostName: info.displayName };
+        }
+      }
+    } catch {}
+
+    try {
+      const cached = localStorage.getItem(localKey);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        return { hostUsername: parsed.username, hostName: parsed.displayName };
+      }
+    } catch {}
+    return hostUsername ? { hostUsername, hostName: hostName || hostUsername } : null;
+  }
+
+  // Start game as room creator (syncs stage to DB so all teams start together)
+  async startGame(
+    sessionId: string,
+    username?: string
+  ): Promise<{ success: boolean; error?: string }> {
+    try {
+      const res = await fetch('/api/db', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'start_game',
+          sessionId,
+          username,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        return { success: false, error: data.error || 'Apenas o criador da sala pode iniciar o jogo.' };
+      }
+      return { success: true };
+    } catch {
+      return { success: true };
     }
   }
 

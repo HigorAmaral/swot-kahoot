@@ -25,6 +25,8 @@ interface Props {
   onSetGameMode?: (mode: GamePlayMode) => void;
   participationMode?: 'equipes' | 'individual';
   disputeMode?: DisputeMode;
+  isRoomHost?: boolean;
+  roomHost?: { username: string; displayName: string } | null;
   onOpenRoomConfig?: () => void;
   onOpenActiveQuizAdmin?: () => void;
   onOpenDynamicGuide?: () => void;
@@ -62,6 +64,8 @@ export const IntroSetupView: React.FC<Props> = ({
   onSetGameMode,
   participationMode = 'equipes',
   disputeMode = 'direto',
+  isRoomHost = true,
+  roomHost,
   onOpenRoomConfig,
   onOpenActiveQuizAdmin,
   onOpenDynamicGuide,
@@ -385,15 +389,32 @@ export const IntroSetupView: React.FC<Props> = ({
         {/* Main CTA Launch Pad with Peeking Mascot */}
         <div className="relative z-10 flex flex-col items-center lg:items-stretch gap-2.5 w-full lg:w-[310px] xl:w-[330px] shrink-0 lg:bg-slate-950/65 lg:p-4 lg:rounded-2xl lg:border lg:border-slate-800/90">
           <div className="flex items-center justify-center -mb-3 z-10">
-            <MascotDetail variant="peeking" size="md" mood="happy" label="Tudo pronto? Bora!" />
+            <MascotDetail
+              variant="peeking"
+              size="md"
+              mood="happy"
+              label={participationMode === 'equipes' && !isRoomHost ? 'Aguardando...' : 'Tudo pronto? Bora!'}
+            />
           </div>
-          <button
-            onClick={onStartGame}
-            className="w-full px-7 py-3.5 sm:py-4 rounded-2xl bg-gradient-to-r from-emerald-500 via-emerald-400 to-cyan-400 hover:brightness-110 text-slate-950 font-black text-base sm:text-lg shadow-xl shadow-emerald-500/20 active:scale-95 transition flex items-center justify-center gap-2.5"
-          >
-            <Play className="w-5 h-5 fill-current" />
-            COMEÇAR O QUIZ
-          </button>
+          {participationMode === 'equipes' && !isRoomHost ? (
+            <div className="w-full px-5 py-3.5 rounded-2xl bg-slate-900/95 border border-amber-500/40 text-center space-y-1 shadow-lg">
+              <div className="text-xs font-black uppercase tracking-wider text-amber-300 flex items-center justify-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
+                Aguardando Criador da Sala
+              </div>
+              <p className="text-[11px] text-slate-300 leading-snug">
+                Somente <strong className="text-white">{roomHost?.displayName || `@${roomHost?.username}`}</strong> pode iniciar o quiz para todas as equipes começarem juntas.
+              </p>
+            </div>
+          ) : (
+            <button
+              onClick={onStartGame}
+              className="w-full px-7 py-3.5 sm:py-4 rounded-2xl bg-gradient-to-r from-emerald-500 via-emerald-400 to-cyan-400 hover:brightness-110 text-slate-950 font-black text-base sm:text-lg shadow-xl shadow-emerald-500/20 active:scale-95 transition flex items-center justify-center gap-2.5"
+            >
+              <Play className="w-5 h-5 fill-current" />
+              COMEÇAR O QUIZ
+            </button>
+          )}
 
           <div className="hidden sm:grid grid-cols-2 gap-2 w-full">
             {onOpenCreatorModal && (

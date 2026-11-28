@@ -257,6 +257,8 @@ async function ensureTables(sql: any) {
       CREATE TABLE IF NOT EXISTS swot_game_sessions (
         id VARCHAR(64) PRIMARY KEY,
         title VARCHAR(255) NOT NULL DEFAULT 'Sessão SWOT Kahoot',
+        host_username VARCHAR(80),
+        host_name VARCHAR(120),
         current_question INT DEFAULT 0,
         current_stage VARCHAR(50) DEFAULT 'intro',
         winner_team_id INT,
@@ -264,6 +266,8 @@ async function ensureTables(sql: any) {
         updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
       );
     `;
+    await sql`ALTER TABLE swot_game_sessions ADD COLUMN IF NOT EXISTS host_username VARCHAR(80);`;
+    await sql`ALTER TABLE swot_game_sessions ADD COLUMN IF NOT EXISTS host_name VARCHAR(120);`;
     await sql`
       CREATE TABLE IF NOT EXISTS swot_teams (
         id INT NOT NULL,
@@ -761,13 +765,53 @@ export default async function handler(req: any, res: any) {
 
       // 1. Initialize or Sync Session
       if (action === 'init_session') {
-        const { title = 'Sessão SWOT Kahoot' } = body;
-        await sql`
-          INSERT INTO swot_game_sessions (id, title, updated_at)
-          VALUES (${sessionId}, ${title}, NOW())
-          ON CONFLICT (id) DO UPDATE SET updated_at = NOW(), title = ${title}
+        const { title = 'Sessão SWOT Kahoot', hostUsername = null, hostName = null, claimHost = false } = body;
+        const rows = claimHost
+          ? await sql`
+              INSERT INTO swot_game_sessions (id, title, host_username, host_name, updated_at)
+              VALUES (${sessionId}, ${title}, ${hostUsername}, ${hostName}, NOW())
+              ON CONFLICT (id) DO UPDATE SET
+                updated_at = NOW(),
+                title = ${title},
+                host_username = COALESCE(NULLIF(swot_game_sessions.host_username, ''), EXCLUDED.host_username),
+                host_name = COALESCE(NULLIF(swot_game_sessions.host_name, ''), EXCLUDED.host_name)
+              RETURNING *
+            `
+          : await sql`
+              INSERT INTO swot_game_sessions (id, title, host_username, host_name, updated_at)
+              VALUES (${sessionId}, ${title}, ${hostUsername}, ${hostName}, NOW())
+              ON CONFLICT (id) DO UPDATE SET
+                updated_at = NOW(),
+                host_username = COALESCE(NULLIF(swot_game_sessions.host_username, ''), EXCLUDED.host_username),
+                host_name = COALESCE(NULLIF(swot_game_sessions.host_name, ''), EXCLUDED.host_name)
+              RETURNING *
+            `;
+        return res.status(200).json({ success: true, message: 'Sessão inicializada', sessionId, session: rows[0] || null });
+      }
+
+      // 1b. Start Game (only room creator or admin in team mode)
+      if (action === 'start_game') {
+        const { username = '' } = body;
+        const existing = await sql`
+          SELECT id, host_username FROM swot_game_sessions WHERE id = ${sessionId} LIMIT 1
         `;
-        return res.status(200).json({ success: true, message: 'Sessão inicializada', sessionId });
+        const currentHost = String(existing[0]?.host_username || '').trim().toLowerCase();
+        const actor = String(username || '').trim().toLowerCase();
+        if (currentHost && actor && actor !== currentHost && actor !== 'admin') {
+          return res.status(403).json({
+            error: `Apenas o criador da sala (@${existing[0].host_username}) pode iniciar o jogo.`,
+          });
+        }
+        const rows = await sql`
+          INSERT INTO swot_game_sessions (id, current_stage, current_question, updated_at)
+          VALUES (${sessionId}, 'question_intro', 0, NOW())
+          ON CONFLICT (id) DO UPDATE SET
+            current_stage = 'question_intro',
+            current_question = 0,
+            updated_at = NOW()
+          RETURNING *
+        `;
+        return res.status(200).json({ success: true, sessionId, session: rows[0] || null });
       }
 
       // 2. Add or Update Participant (idempotent per session + user_name)

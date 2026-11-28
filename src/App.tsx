@@ -130,6 +130,7 @@ export function App() {
   const [activeQuizInfo, setActiveQuizInfo] = useState<{ title: string; shareCode?: string; ownerUsername?: string } | null>(null);
   const [quizzesRefreshKey, setQuizzesRefreshKey] = useState<number>(0);
   const [sessionId, setSessionIdState] = useState<string>(getSessionId());
+  const [roomHost, setRoomHost] = useState<{ username: string; displayName: string } | null>(null);
   const [teams, setTeams] = useState<Team[]>(() => {
     try {
       const cached = localStorage.getItem('swot_local_teams');
@@ -145,6 +146,12 @@ export function App() {
   const [participationMode, setParticipationMode] = useState<'equipes' | 'individual'>('equipes');
   const [questionDuration, setQuestionDuration] = useState<number>(30);
   const [pointsPerCorrect, setPointsPerCorrect] = useState<number>(1000);
+
+  const isRoomHost = Boolean(
+    isAdmin ||
+      !roomHost?.username ||
+      (currentUser && roomHost.username.trim().toLowerCase() === currentUser.username.trim().toLowerCase())
+  );
 
   // Only the quiz admin/owner or the room owner can activate Mini-Games in Kahoots
   const canConfigureDispute = Boolean(
@@ -370,6 +377,31 @@ export function App() {
     roundLogs.length,
   ]);
 
+  // Register or fetch room creator when entering a room
+  useEffect(() => {
+    if (!currentUser) return;
+    let cancelled = false;
+    dbService
+      .initSession(
+        sessionId,
+        activeQuizInfo?.title || 'Sessão ArenaQuiz',
+        currentUser.username,
+        currentUser.displayName,
+        false
+      )
+      .then(hostInfo => {
+        if (!cancelled && hostInfo?.hostUsername) {
+          setRoomHost({
+            username: hostInfo.hostUsername,
+            displayName: hostInfo.hostName || hostInfo.hostUsername,
+          });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser?.username, sessionId]);
+
   // Sync with Neon Database when logged in & tab is visible (every 3.5s)
   useEffect(() => {
     if (!currentUser) return;
@@ -383,6 +415,21 @@ export function App() {
         const data = await dbService.loadState(sessionId);
         if (!isMounted || !data) return;
         setIsDbConnected(true);
+
+        if (data.session?.host_username) {
+          setRoomHost({
+            username: data.session.host_username,
+            displayName: data.session.host_name || data.session.host_username,
+          });
+        }
+        if (
+          participationMode === 'equipes' &&
+          stage === 'intro' &&
+          data.session?.current_stage === 'question_intro'
+        ) {
+          sound.startLobbyMusic();
+          setStage('question_intro');
+        }
 
         const seenNames = new Set<string>();
         const rawParticipants: Participant[] = (data.participants || [])
@@ -713,6 +760,12 @@ export function App() {
     lastSyncedLogsCountRef.current = 0;
     setRoundLogs([]);
     setTeams(initialTeams);
+    if (isNewRoom && currentUser) {
+      setRoomHost({ username: currentUser.username, displayName: currentUser.displayName });
+      dbService.initSession(clean, activeQuizInfo?.title || 'Sessão ArenaQuiz', currentUser.username, currentUser.displayName, true);
+    } else {
+      setRoomHost(null);
+    }
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
       if (clean === 'sala-principal') {
@@ -789,8 +842,20 @@ export function App() {
     showAlert('Configurações da sala atualizadas!', 'success');
   };
 
-  // Start the Quiz
-  const handleStartGame = () => {
+  // Start the Quiz (in team mode, only the room creator can start so all teams begin together)
+  const handleStartGame = async () => {
+    if (participationMode === 'equipes' && !isRoomHost) {
+      showAlert(
+        `Apenas o criador da sala (${roomHost?.displayName || `@${roomHost?.username}`}) pode iniciar o jogo para que todas as equipes comecem juntas.`,
+        'warning'
+      );
+      return;
+    }
+    const res = await dbService.startGame(sessionId, currentUser?.username);
+    if (!res.success) {
+      showAlert(res.error || 'Apenas o criador da sala pode iniciar o jogo.', 'warning');
+      return;
+    }
     sound.startLobbyMusic();
     setStage('question_intro');
   };
@@ -1131,6 +1196,8 @@ export function App() {
             onSetGameMode={setGameMode}
             participationMode={participationMode}
             disputeMode={disputeMode}
+            isRoomHost={isRoomHost}
+            roomHost={roomHost}
             onOpenRoomConfig={() => setIsRoomConfigOpen(true)}
             onOpenDynamicGuide={() => setIsDynamicGuideOpen(true)}
             onOpenActiveQuizAdmin={

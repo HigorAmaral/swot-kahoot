@@ -770,12 +770,26 @@ export default async function handler(req: any, res: any) {
         return res.status(200).json({ success: true, message: 'Sessão inicializada', sessionId });
       }
 
-      // 2. Add or Update Participant
+      // 2. Add or Update Participant (idempotent per session + user_name)
       if (action === 'add_participant') {
         const { teamId, userName, avatar = '👨‍💻' } = body;
+        const cleanName = String(userName || '').trim();
+        if (!cleanName) {
+          return res.status(400).json({ error: 'Nome do participante é obrigatório' });
+        }
+        const existing = await sql`
+          SELECT id, session_id, team_id, team_id as "teamId", user_name, user_name as name, avatar, joined_at, joined_at as "joinedAt"
+          FROM swot_participants
+          WHERE session_id = ${sessionId} AND LOWER(TRIM(user_name)) = LOWER(${cleanName})
+          ORDER BY id ASC
+          LIMIT 1
+        `;
+        if (existing.length > 0) {
+          return res.status(200).json({ success: true, participant: existing[0], alreadyExists: true, sessionId });
+        }
         const inserted = await sql`
           INSERT INTO swot_participants (session_id, team_id, user_name, avatar, joined_at)
-          VALUES (${sessionId}, ${Number(teamId)}, ${userName}, ${avatar}, NOW())
+          VALUES (${sessionId}, ${Number(teamId)}, ${cleanName}, ${avatar}, NOW())
           RETURNING id, session_id, team_id, team_id as "teamId", user_name, user_name as name, avatar, joined_at, joined_at as "joinedAt"
         `;
         return res.status(200).json({ success: true, participant: inserted[0], sessionId });

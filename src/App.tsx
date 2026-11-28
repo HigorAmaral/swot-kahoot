@@ -116,6 +116,7 @@ export function App() {
   const mainRef = useRef<HTMLElement>(null);
   const syncTeamsTimerRef = useRef<number | null>(null);
   const isSyncingRef = useRef<boolean>(false);
+  const joiningParticipantsRef = useRef<Set<string>>(new Set());
   const lastSyncedTeamsJsonRef = useRef<string>('');
   const lastSyncedLogsCountRef = useRef<number>(0);
   const lastReportedRunRef = useRef<string>('');
@@ -365,14 +366,22 @@ export function App() {
         if (!isMounted || !data) return;
         setIsDbConnected(true);
 
-        const rawParticipants: Participant[] = (data.participants || []).map((p: any) => ({
-          id: String(p.id),
-          name: p.name || p.user_name || 'Aluno',
-          avatar: p.avatar || '👨‍💻',
-          teamId: Number(p.teamId || p.team_id || 1),
-          joinedAt: p.joinedAt || p.joined_at || new Date().toISOString(),
-          isRepresentative: Boolean(p.isRepresentative || p.is_active_representative),
-        }));
+        const seenNames = new Set<string>();
+        const rawParticipants: Participant[] = (data.participants || [])
+          .map((p: any) => ({
+            id: String(p.id),
+            name: String(p.name || p.user_name || 'Aluno').trim(),
+            avatar: p.avatar || '👨‍💻',
+            teamId: Number(p.teamId || p.team_id || 1),
+            joinedAt: p.joinedAt || p.joined_at || new Date().toISOString(),
+            isRepresentative: Boolean(p.isRepresentative || p.is_active_representative),
+          }))
+          .filter((p: Participant) => {
+            const key = p.name.toLowerCase();
+            if (seenNames.has(key)) return false;
+            seenNames.add(key);
+            return true;
+          });
 
         setTeams(prev => {
           const next = prev.map(pt => {
@@ -464,8 +473,12 @@ export function App() {
 
   // Add Participant to Team (enforces 1 group per participant + optimistic UI update)
   const handleAddParticipant = async (teamId: number, userName: string, avatar: string = '👨‍💻') => {
-    const normalizedName = userName.trim().toLowerCase();
+    const cleanName = userName.trim();
+    const normalizedName = cleanName.toLowerCase();
     if (!normalizedName) return;
+
+    const lockKey = `${sessionId}:${normalizedName}`;
+    if (joiningParticipantsRef.current.has(lockKey)) return;
 
     const existingTeam = teams.find(t =>
       t.participants.some(
@@ -474,53 +487,73 @@ export function App() {
     );
     if (existingTeam) {
       if (existingTeam.id === teamId) {
-        showAlert(`${userName} já está participando do ${existingTeam.name}!`, 'info');
+        showAlert(`${cleanName} já está participando do ${existingTeam.name}!`, 'info');
       } else {
         showAlert(
-          `${userName} já está no ${existingTeam.name}! Cada usuário pode participar de apenas 1 grupo.`,
+          `${cleanName} já está no ${existingTeam.name}! Cada usuário pode participar de apenas 1 grupo.`,
           'warning'
         );
       }
       return;
     }
 
-    const tempId = 'p_temp_' + Date.now();
+    joiningParticipantsRef.current.add(lockKey);
+    const tempId = 'p_temp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
     const optimisticParticipant: Participant = {
       id: tempId,
-      name: userName,
+      name: cleanName,
       avatar,
       teamId,
       joinedAt: new Date().toISOString(),
     };
 
-    setTeams(prev => {
-      const updated = prev.map(t => {
-        if (t.id === teamId) {
-          if (t.participants.some(p => p.name.toLowerCase() === userName.toLowerCase())) {
-            return t;
-          }
-          return { ...t, participants: [...t.participants, optimisticParticipant] };
+    try {
+      let alreadyAdded = false;
+      setTeams(prev => {
+        if (
+          prev.some(t =>
+            t.participants.some(
+              p => (p.name || (p as any).user_name || '').trim().toLowerCase() === normalizedName
+            )
+          )
+        ) {
+          alreadyAdded = true;
+          return prev;
         }
-        return t;
+        const updated = prev.map(t =>
+          t.id === teamId
+            ? { ...t, participants: [...t.participants, optimisticParticipant] }
+            : t
+        );
+        lastSyncedTeamsJsonRef.current = JSON.stringify(updated);
+        return updated;
       });
-      lastSyncedTeamsJsonRef.current = JSON.stringify(updated);
-      return updated;
-    });
 
-    const participant = await dbService.addParticipant(sessionId, teamId, userName, avatar);
-    setTeams(prev => {
-      const reconciled = prev.map(t =>
-        t.id === teamId
-          ? {
-              ...t,
-              participants: t.participants.map(p => (p.id === tempId ? participant : p)),
-            }
-          : t
-      );
-      lastSyncedTeamsJsonRef.current = JSON.stringify(reconciled);
-      dbService.syncTeams(sessionId, reconciled);
-      return reconciled;
-    });
+      if (alreadyAdded) return;
+
+      const participant = await dbService.addParticipant(sessionId, teamId, cleanName, avatar);
+      setTeams(prev => {
+        const reconciled = prev.map(t => {
+          const targetTeamId = Number(participant.teamId || teamId);
+          if (t.id !== teamId && t.id !== targetTeamId) return t;
+          const seen = new Set<string>();
+          const nextParticipants = t.participants
+            .map(p => (p.id === tempId ? { ...participant, teamId: targetTeamId } : p))
+            .filter(p => {
+              const key = (p.name || '').trim().toLowerCase();
+              if (!key || seen.has(key)) return false;
+              seen.add(key);
+              return true;
+            });
+          return { ...t, participants: nextParticipants };
+        });
+        lastSyncedTeamsJsonRef.current = JSON.stringify(reconciled);
+        dbService.syncTeams(sessionId, reconciled);
+        return reconciled;
+      });
+    } finally {
+      joiningParticipantsRef.current.delete(lockKey);
+    }
   };
 
   // Remove Participant from Team (Optimistic UI update for instant feedback)

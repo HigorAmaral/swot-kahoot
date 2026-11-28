@@ -205,6 +205,28 @@ export class DatabaseService {
     }
   }
 
+  // Update session stage in DB (e.g., returning to intro)
+  async setStage(sessionId: string, stage: string): Promise<void> {
+    try {
+      await fetch('/api/db', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'set_stage', sessionId, stage }),
+      });
+    } catch {}
+  }
+
+  // Reset team scores & round logs in DB while keeping participants and host
+  async resetScores(sessionId: string): Promise<void> {
+    try {
+      await fetch('/api/db', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'reset_scores', sessionId }),
+      });
+    } catch {}
+  }
+
   // Add participant to a team
   async addParticipant(sessionId: string, teamId: number, userName: string, avatar: string = '👨‍💻'): Promise<Participant> {
     const localPart: Participant = {

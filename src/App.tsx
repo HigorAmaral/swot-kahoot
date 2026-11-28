@@ -325,9 +325,11 @@ export function App() {
       updateTeamsState(baseTeams);
     }
     setRoundLogs([]);
+    lastSyncedLogsCountRef.current = 0;
     setIsPassed(false);
     setIsTiebreaker(false);
     setQuizzesRefreshKey(prev => prev + 1);
+    dbService.setStage(sessionId, 'intro');
     try {
       localStorage.setItem('swot_custom_questions', JSON.stringify(newQuestions));
     } catch {}
@@ -1076,6 +1078,7 @@ export function App() {
       powerUpsUsed: undefined,
     }));
     updateTeamsState(zeroedTeams);
+    dbService.resetScores(sessionId);
     setRoundLogs([]);
     lastSyncedLogsCountRef.current = 0;
     setCurrentQuestionIndex(0);
@@ -1229,7 +1232,10 @@ export function App() {
             teams={teams}
             isTiebreaker={isTiebreaker}
             disputeMode={disputeMode}
-            onBack={() => setStage('intro')}
+            onBack={() => {
+              dbService.setStage(sessionId, 'intro');
+              setStage('intro');
+            }}
             onProceedToQuestion={(chosenTeamId?: number) => {
               const fallbackId = teams[currentQuestionIndex % teams.length]?.id ?? teams[0]?.id ?? 1;
               if (chosenTeamId !== undefined) {

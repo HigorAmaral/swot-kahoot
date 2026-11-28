@@ -814,6 +814,27 @@ export default async function handler(req: any, res: any) {
         return res.status(200).json({ success: true, sessionId, session: rows[0] || null });
       }
 
+      // 1c. Update Session Stage (e.g. back to intro)
+      if (action === 'set_stage') {
+        const nextStage = String(body.stage || 'intro').slice(0, 50);
+        await sql`
+          INSERT INTO swot_game_sessions (id, current_stage, updated_at)
+          VALUES (${sessionId}, ${nextStage}, NOW())
+          ON CONFLICT (id) DO UPDATE SET
+            current_stage = ${nextStage},
+            updated_at = NOW()
+        `;
+        return res.status(200).json({ success: true, sessionId, stage: nextStage });
+      }
+
+      // 1d. Reset Team Scores Only (preserves participants and room host)
+      if (action === 'reset_scores') {
+        await sql`DELETE FROM swot_round_logs WHERE session_id = ${sessionId}`;
+        await sql`UPDATE swot_teams SET points = 0, candies = 0, chocolates = 0, answers_correct = 0, answers_wrong = 0, is_winner = FALSE WHERE session_id = ${sessionId}`;
+        await sql`UPDATE swot_game_sessions SET current_question = 0, current_stage = 'intro', winner_team_id = NULL, updated_at = NOW() WHERE id = ${sessionId}`;
+        return res.status(200).json({ success: true, sessionId });
+      }
+
       // 2. Add or Update Participant (idempotent per session + user_name)
       if (action === 'add_participant') {
         const { teamId, userName, avatar = '👨‍💻' } = body;

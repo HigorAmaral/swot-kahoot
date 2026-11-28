@@ -6,12 +6,12 @@ describe('Evangelical Bible Kahoots', () => {
     q => q.category === 'Bíblia Evangélica'
   );
 
-  it('includes 5 Evangelical Bible Kahoots configured for 2 teams', () => {
-    expect(bibleQuizzes).toHaveLength(5);
+  it('includes 10 Evangelical Bible Kahoots configured for 2 teams', () => {
+    expect(bibleQuizzes).toHaveLength(10);
     for (const quiz of bibleQuizzes) {
       expect(quiz.recommendedTeamCount).toBe(2);
       expect(quiz.isPublic).toBe(true);
-      expect(quiz.shareCode).toMatch(/^COMM-3[1-5]$/);
+      expect(quiz.shareCode).toMatch(/^COMM-(3[1-9]|40)$/);
     }
   });
 

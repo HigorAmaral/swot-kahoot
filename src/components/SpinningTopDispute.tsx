@@ -58,7 +58,7 @@ export const SpinningTopDispute: React.FC<Props> = ({ teams, onDisputeResolved, 
 
     teams.forEach((t, i) => {
       const jitter = Math.floor(Math.random() * 1400);
-      const totalDur = baseDurations[i] + jitter;
+      const totalDur = (baseDurations[i % baseDurations.length] ?? 5500) + jitter;
       newStates[t.id] = {
         spinning: true,
         angle: Math.random() * 360,

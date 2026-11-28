@@ -880,6 +880,7 @@ export default async function handler(req: any, res: any) {
       // 8. Reset Game
       if (action === 'reset_game') {
         await sql`DELETE FROM swot_round_logs WHERE session_id = ${sessionId}`;
+        await sql`DELETE FROM swot_participants WHERE session_id = ${sessionId}`;
         await sql`UPDATE swot_teams SET points = 0, candies = 0, chocolates = 0, answers_correct = 0, answers_wrong = 0, is_winner = FALSE WHERE session_id = ${sessionId}`;
         await sql`UPDATE swot_game_sessions SET current_question = 0, current_stage = 'intro', winner_team_id = NULL WHERE id = ${sessionId}`;
         return res.status(200).json({ success: true, sessionId });

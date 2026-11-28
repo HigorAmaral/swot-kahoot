@@ -84,7 +84,7 @@ export const BuzzerDispute: React.FC<Props> = ({ teams, onDisputeResolved, quest
           Bata no botão ou use as teclas (1, 2, 3, 4)!
         </h2>
         <p className="text-slate-300 text-xs sm:text-sm md:text-base max-w-xl mx-auto mt-2">
-          A primeira equipe a acionar o buzzer ganha a posse da pergunta da Análise SWOT!
+          A primeira equipe a acionar o buzzer ganha a posse da pergunta da rodada!
         </p>
       </div>
 
@@ -99,7 +99,7 @@ export const BuzzerDispute: React.FC<Props> = ({ teams, onDisputeResolved, quest
       )}
 
       {(decisionStep === 'ready' || decisionStep === 'choose') && (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 md:gap-6 w-full mb-8">
+        <div className={`grid gap-3 sm:gap-4 md:gap-6 w-full mb-8 ${teams.length === 2 ? 'grid-cols-2 max-w-2xl' : 'grid-cols-2 md:grid-cols-4'}`}>
           {teams.map(team => {
             const buzz = buzzList.find(b => b.teamId === team.id);
             const isFirst = buzz?.rank === 1;

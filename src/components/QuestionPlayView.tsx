@@ -2,7 +2,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Question } from '../data/questions';
 import { Team, GamePlayMode } from '../types';
 import { sound } from '../utils/sound';
-import { FastForward, Sparkles, Clock, Zap, Shield, Flame } from 'lucide-react';
+import { calculateSpeedBonus } from '../utils/scoring';
+import { FastForward, Sparkles, Clock, Zap, Shield, Flame, Pause, Play, Smartphone } from 'lucide-react';
 import { MascotDetail } from './ArenaMascot';
 
 interface PowerUpsUsedInRound {
@@ -24,6 +25,7 @@ interface Props {
   onAnswerSelected: (selectedIndex: number, timeLeft: number, powerUps?: PowerUpsUsedInRound) => void;
   allTeams?: Team[];
   onSelectAnsweringTeam?: (teamId: number) => void;
+  onOpenRemote?: () => void;
   sessionId?: string;
 }
 
@@ -40,9 +42,11 @@ export const QuestionPlayView: React.FC<Props> = ({
   onAnswerSelected,
   allTeams,
   onSelectAnsweringTeam,
+  onOpenRemote,
   sessionId,
 }) => {
   const [timeLeft, setTimeLeft] = useState(questionDuration || 30);
+  const [isPaused, setIsPaused] = useState(false);
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [eliminatedIndices, setEliminatedIndices] = useState<number[]>([]);
   const [usedFiftyFifty, setUsedFiftyFifty] = useState(false);
@@ -55,6 +59,7 @@ export const QuestionPlayView: React.FC<Props> = ({
 
   useEffect(() => {
     setTimeLeft(questionDuration || 30);
+    setIsPaused(false);
     setSelectedOption(null);
     setEliminatedIndices([]);
     setUsedFiftyFifty(false);
@@ -74,7 +79,7 @@ export const QuestionPlayView: React.FC<Props> = ({
         doublePoints: usedDoublePoints,
         shield: usedShield,
       });
-    }, 600);
+    }, 550);
   }, [selectedOption, eliminatedIndices, onAnswerSelected, timeLeft, usedFiftyFifty, usedDoublePoints, usedShield]);
 
   const handleFiftyFifty = () => {
@@ -107,12 +112,17 @@ export const QuestionPlayView: React.FC<Props> = ({
     sound.playCandyChime();
   };
 
-  // Keyboard shortcuts: 1-4 or A-D to answer
+  // Keyboard shortcuts: 1-4 or A-D to answer, P to pause/resume
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       const key = e.key.toLowerCase();
+      if (key === 'p' && selectedOption === null) {
+        e.preventDefault();
+        setIsPaused(prev => !prev);
+        return;
+      }
       const map: Record<string, number> = { '1': 0, a: 0, '2': 1, b: 1, '3': 2, c: 2, '4': 3, d: 3 };
       if (key in map) {
         const idx = map[key];
@@ -124,7 +134,7 @@ export const QuestionPlayView: React.FC<Props> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleSelect, question.options.length]);
+  }, [handleSelect, question.options.length, selectedOption]);
 
   // Listen for Remote Mobile Votes via BroadcastChannel & localStorage
   useEffect(() => {
@@ -173,9 +183,9 @@ export const QuestionPlayView: React.FC<Props> = ({
     });
   }, [timeLeft, selectedOption, onAnswerSelected, usedFiftyFifty, usedDoublePoints, usedShield]);
 
-  // Timer countdown (single interval per question until answered)
+  // Timer countdown (single interval per question until answered or paused)
   useEffect(() => {
-    if (selectedOption !== null) return;
+    if (selectedOption !== null || isPaused) return;
 
     const timer = setInterval(() => {
       setTimeLeft(prev => {
@@ -187,17 +197,22 @@ export const QuestionPlayView: React.FC<Props> = ({
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [selectedOption, question.id]);
+  }, [selectedOption, isPaused, question.id]);
 
   const progressPercent = Math.round(((questionIndex + 1) / Math.max(totalQuestions, 1)) * 100);
   const maxDuration = Math.max(questionDuration || 30, timeLeft);
   const timePercent = Math.max(0, Math.min(100, Math.round((timeLeft / maxDuration) * 100)));
-  const speedBonusPreview = Math.min(500, Math.max(0, timeLeft * 15));
+  const speedBonusPreview = calculateSpeedBonus(timeLeft, questionDuration || 30);
+
+  // SVG Circular Countdown Ring geometry
+  const ringRadius = 28;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringOffset = ringCircumference * (1 - timePercent / 100);
 
   return (
-    <div className="flex flex-col items-center justify-between min-h-[calc(100dvh-156px)] w-full max-w-7xl mx-auto p-2 sm:p-4 lg:p-6 xl:p-8 animate-fade-in">
+    <div className="flex flex-col items-center justify-between min-h-[calc(100dvh-118px)] w-full max-w-7xl mx-auto p-2 sm:p-4 lg:p-5 xl:p-6 animate-fade-in">
       {/* Progress Bar */}
-      <div className="w-full mb-2.5 sm:mb-3">
+      <div className="w-full mb-2 sm:mb-3">
         <div className="flex items-center justify-between text-[11px] sm:text-xs font-black text-slate-400 mb-1.5 px-1">
           <span>PERGUNTA {questionIndex + 1} DE {totalQuestions}</span>
           <span className="text-emerald-400">{progressPercent}% concluído</span>
@@ -210,11 +225,11 @@ export const QuestionPlayView: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* Top Bar: Category & Timer Controls */}
+      {/* Top Bar: Category, Turn & Controls */}
       <div className="w-full flex flex-wrap items-center justify-between gap-2 sm:gap-3 mb-3 sm:mb-4 lg:bg-slate-900/60 lg:border lg:border-slate-800/80 lg:p-2.5 lg:rounded-2xl">
         {/* Category & Theme Badge */}
         <div className="flex items-center gap-2 max-w-full">
-          <span className="px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-black uppercase tracking-wider bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 shadow-sm truncate max-w-[240px] sm:max-w-none">
+          <span className="px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-black uppercase tracking-wider bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 shadow-sm truncate max-w-[220px] sm:max-w-none">
             {question.category}
           </span>
           {question.swotQuadrant && (
@@ -233,7 +248,7 @@ export const QuestionPlayView: React.FC<Props> = ({
                 <button
                   key={t.id}
                   onClick={() => onSelectAnsweringTeam(t.id)}
-                  className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-black transition active:scale-95 ${
+                  className={`min-h-[32px] px-2.5 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-black transition active:scale-95 max-w-[140px] truncate ${
                     answeringTeam.id === t.id
                       ? `${t.bgClass} text-white ring-2 ring-white shadow`
                       : 'bg-slate-900/80 text-slate-400 hover:text-white'
@@ -272,7 +287,7 @@ export const QuestionPlayView: React.FC<Props> = ({
           )}
         </div>
 
-        {/* Controls: Power-Ups & Reveal */}
+        {/* Controls: Power-Ups, Pause, Remote & Reveal */}
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           <button
             onClick={handleFiftyFifty}
@@ -331,6 +346,31 @@ export const QuestionPlayView: React.FC<Props> = ({
             <span>+10s</span>
           </button>
           <button
+            type="button"
+            onClick={() => setIsPaused(prev => !prev)}
+            disabled={selectedOption !== null}
+            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs font-black transition ${
+              isPaused
+                ? 'bg-amber-500 text-slate-950 border-amber-300 shadow-lg'
+                : 'bg-slate-800 hover:bg-slate-700 border-slate-600 text-slate-200'
+            }`}
+            title={isPaused ? 'Retomar cronômetro (Tecla P)' : 'Pausar cronômetro (Tecla P)'}
+          >
+            {isPaused ? <Play className="w-3.5 h-3.5 fill-current" /> : <Pause className="w-3.5 h-3.5" />}
+            <span className="hidden sm:inline">{isPaused ? 'Retomar' : 'Pausar'}</span>
+          </button>
+          {onOpenRemote && (
+            <button
+              type="button"
+              onClick={onOpenRemote}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-emerald-500/40 text-xs font-bold text-emerald-300 transition"
+              title="Abrir Controle Mobile estilo Kahoot"
+            >
+              <Smartphone className="w-3.5 h-3.5" />
+              <span className="hidden xl:inline">Controle</span>
+            </button>
+          )}
+          <button
             onClick={() => onAnswerSelected(-1, 0, { usedFiftyFifty, doublePoints: usedDoublePoints, shield: usedShield })}
             disabled={selectedOption !== null}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-cyan-500/40 text-xs font-bold text-cyan-300 transition"
@@ -343,37 +383,93 @@ export const QuestionPlayView: React.FC<Props> = ({
       </div>
 
       {/* Central Question Box */}
-      <div className="relative w-full glass-card border-2 border-cyan-500/30 rounded-2xl sm:rounded-3xl p-4 pt-7 sm:p-7 sm:pt-9 md:p-9 lg:p-10 shadow-2xl text-center mt-3 sm:mt-4 mb-3.5 sm:mb-6 flex flex-col items-center justify-center min-h-[125px] sm:min-h-[180px] lg:min-h-[210px]">
+      <div className="relative w-full glass-card border-2 border-cyan-500/30 rounded-2xl sm:rounded-3xl p-4 pt-9 sm:p-7 sm:pt-11 md:p-9 lg:p-10 shadow-2xl text-center mt-4 sm:mt-5 mb-3.5 sm:mb-6 flex flex-col items-center justify-center min-h-[135px] sm:min-h-[185px] lg:min-h-[215px]">
         {/* Animated Mascot Peeking on Corner of Question Box */}
         <div className="hidden sm:flex items-center gap-1 absolute -top-11 right-6 z-20">
           <MascotDetail
             variant="peeking"
             size="sm"
             mood={selectedOption !== null ? 'happy' : timeLeft <= 8 ? 'shocked' : 'idle'}
-            label={selectedOption !== null ? 'Boa!' : timeLeft <= 8 ? 'Corre!' : undefined}
+            label={selectedOption !== null ? 'Registrada!' : isPaused ? 'Pausado!' : timeLeft <= 8 ? 'Corre!' : undefined}
           />
         </div>
-        {/* Floating Timer Circle */}
-        <div className={`absolute -top-5 sm:-top-7 left-1/2 -translate-x-1/2 w-11 h-11 sm:w-15 sm:h-15 lg:w-16 lg:h-16 rounded-full border-4 flex items-center justify-center font-black text-base sm:text-xl lg:text-2xl shadow-2xl transition-all z-10 ${
-          timeLeft <= 5
-            ? 'bg-red-600 border-red-300 text-white animate-bounce ring-4 ring-red-400/50'
-            : timeLeft <= 10
-            ? 'bg-amber-600 border-amber-300 text-white'
-            : 'bg-slate-950 border-cyan-400 text-cyan-100 shadow-cyan-500/20'
-        }`}>
-          {timeLeft}
+
+        {/* Kahoot-style Circular SVG Countdown Timer */}
+        <div
+          className={`absolute -top-7 sm:-top-8 left-1/2 -translate-x-1/2 w-14 h-14 sm:w-16 sm:h-16 lg:w-[70px] lg:h-[70px] rounded-full bg-slate-950 flex items-center justify-center shadow-2xl z-10 ${
+            timeLeft <= 5 && !isPaused ? 'animate-bounce ring-4 ring-rose-500/40' : ''
+          }`}
+          aria-live="polite"
+          aria-label={`Tempo restante: ${timeLeft} segundos`}
+        >
+          <svg className="w-full h-full -rotate-90" viewBox="0 0 64 64">
+            <circle
+              cx="32"
+              cy="32"
+              r={ringRadius}
+              fill="none"
+              stroke="rgba(30, 41, 59, 0.9)"
+              strokeWidth="5"
+            />
+            <circle
+              cx="32"
+              cy="32"
+              r={ringRadius}
+              fill="none"
+              stroke={
+                isPaused
+                  ? '#f59e0b'
+                  : timeLeft <= 5
+                  ? '#f43f5e'
+                  : timeLeft <= 10
+                  ? '#fbbf24'
+                  : '#22d3ee'
+              }
+              strokeWidth="5"
+              strokeLinecap="round"
+              strokeDasharray={ringCircumference}
+              strokeDashoffset={ringOffset}
+              className="transition-all duration-1000 linear"
+            />
+          </svg>
+          <span
+            className={`absolute font-black text-base sm:text-xl lg:text-2xl ${
+              isPaused
+                ? 'text-amber-300'
+                : timeLeft <= 5
+                ? 'text-rose-400'
+                : timeLeft <= 10
+                ? 'text-amber-300'
+                : 'text-white'
+            }`}
+          >
+            {timeLeft}
+          </span>
         </div>
 
-        {(isFinalDouble || isTiebreaker) && (
-          <div className={`mt-3 inline-flex items-center gap-1.5 px-4 py-1 rounded-full text-xs font-black uppercase tracking-wider border ${
-            isTiebreaker
-              ? 'bg-rose-500/20 border-rose-400 text-rose-200 animate-pulse'
-              : 'bg-amber-500/20 border-amber-400 text-amber-200 animate-pulse'
-          }`}>
-            {isTiebreaker ? <Zap className="w-3.5 h-3.5" /> : <Flame className="w-3.5 h-3.5" />}
-            {isTiebreaker ? 'Morte Súbita — Desempate!' : 'Pergunta Final — Pontos em Dobro (2x)!'}
-          </div>
-        )}
+        <div className="flex flex-wrap items-center justify-center gap-2 mt-2">
+          {isPaused && (
+            <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-amber-500/20 border border-amber-400 text-amber-200 animate-pulse">
+              <Pause className="w-3.5 h-3.5" />
+              Cronômetro Pausado
+            </div>
+          )}
+          {(isFinalDouble || isTiebreaker) && (
+            <div className={`inline-flex items-center gap-1.5 px-4 py-1 rounded-full text-xs font-black uppercase tracking-wider border ${
+              isTiebreaker
+                ? 'bg-rose-500/20 border-rose-400 text-rose-200 animate-pulse'
+                : 'bg-amber-500/20 border-amber-400 text-amber-200 animate-pulse'
+            }`}>
+              {isTiebreaker ? <Zap className="w-3.5 h-3.5" /> : <Flame className="w-3.5 h-3.5" />}
+              {isTiebreaker ? 'Morte Súbita — Desempate!' : 'Pergunta Final — Pontos em Dobro (2x)!'}
+            </div>
+          )}
+          {selectedOption !== null && (
+            <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-emerald-500/20 border border-emerald-400 text-emerald-200 animate-score-pop">
+              Resposta Registrada! Verificando...
+            </div>
+          )}
+        </div>
 
         <h2 className="text-base sm:text-xl md:text-3xl lg:text-4xl font-black text-white leading-snug tracking-tight max-w-5xl mt-2 text-glow">
           {question.question}
@@ -397,18 +493,22 @@ export const QuestionPlayView: React.FC<Props> = ({
           </div>
         )}
 
-        <div className="mt-3 sm:mt-4 flex items-center gap-2.5 text-[11px] sm:text-xs font-bold text-slate-400">
+        <div className="mt-3 sm:mt-4 flex flex-wrap items-center justify-center gap-2 text-[11px] sm:text-xs font-bold text-slate-400">
           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900/80 border border-slate-700/80 text-amber-300">
-            <Zap className="w-3.5 h-3.5" /> Bônus de velocidade atual: +{speedBonusPreview} pts
+            <Zap className="w-3.5 h-3.5" /> Bônus de velocidade: +{speedBonusPreview} pts
           </span>
-          <span className="hidden md:inline text-slate-400">• Atalhos no PC: teclas <strong className="text-white">1-4</strong> ou <strong className="text-white">A-D</strong></span>
+          <span className="hidden md:inline text-slate-400">
+            • Teclas <strong className="text-white">1-4 / A-D</strong> responder • <strong className="text-white">P</strong> pausar
+          </span>
         </div>
 
         {/* Countdown Bar */}
         <div className="absolute bottom-0 left-0 right-0 h-2 bg-slate-900/90 overflow-hidden rounded-b-2xl sm:rounded-b-3xl">
           <div
             className={`h-full transition-all duration-1000 linear ${
-              timeLeft <= 5
+              isPaused
+                ? 'bg-amber-400'
+                : timeLeft <= 5
                 ? 'bg-rose-500'
                 : timeLeft <= 10
                 ? 'bg-amber-400'
@@ -420,7 +520,7 @@ export const QuestionPlayView: React.FC<Props> = ({
       </div>
 
       {/* 4 Kahoot Answer Options (2x2 Grid) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-4 lg:gap-5 w-full mb-3 sm:mb-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-4 lg:gap-5 w-full mb-2 sm:mb-4">
         {question.options.map((opt, idx) => {
           const isSelected = selectedOption === idx;
           const isEliminated = eliminatedIndices.includes(idx);
@@ -431,7 +531,7 @@ export const QuestionPlayView: React.FC<Props> = ({
               key={idx}
               disabled={selectedOption !== null || isEliminated}
               onClick={() => handleSelect(idx)}
-              className={`kahoot-option-card relative flex items-center gap-3 sm:gap-4 lg:gap-5 p-3.5 sm:p-5 md:p-6 lg:p-7 min-h-[64px] sm:min-h-[84px] lg:min-h-[108px] rounded-2xl lg:rounded-3xl text-left font-bold text-sm sm:text-lg md:text-xl lg:text-2xl text-white transform transition-all active:scale-[0.98] ${
+              className={`kahoot-option-card relative flex items-center gap-3 sm:gap-4 lg:gap-5 p-3.5 sm:p-5 md:p-6 lg:p-7 min-h-[68px] sm:min-h-[88px] lg:min-h-[112px] rounded-2xl lg:rounded-3xl text-left font-bold text-sm sm:text-lg md:text-xl lg:text-2xl text-white transform transition-all active:scale-[0.98] ${
                 opt.color
               } ${
                 isEliminated
@@ -439,7 +539,7 @@ export const QuestionPlayView: React.FC<Props> = ({
                   : isSelected
                   ? 'ring-4 sm:ring-8 ring-white scale-[1.02] sm:scale-[1.03] brightness-125 z-10'
                   : selectedOption !== null
-                  ? 'opacity-50'
+                  ? 'opacity-45'
                   : 'hover:brightness-110 hover:-translate-y-1'
               }`}
             >
@@ -480,7 +580,7 @@ export const QuestionPlayView: React.FC<Props> = ({
           );
         })}
       </div>
-
     </div>
   );
 };
+

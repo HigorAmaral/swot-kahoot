@@ -35,20 +35,23 @@ export const PodiumView: React.FC<Props> = ({
   const fourth = sorted[3];
 
   useEffect(() => {
-    sound.playCorrect();
+    sound.playPodiumFanfare();
     try {
-      confetti({
-        particleCount: 90,
-        spread: 70,
-        origin: { y: 0.6 },
-      });
-      const timer = window.setTimeout(() => {
+      const t1 = window.setTimeout(() => {
         try {
-          confetti({ particleCount: 55, angle: 60, spread: 55, origin: { x: 0 } });
-          confetti({ particleCount: 55, angle: 120, spread: 55, origin: { x: 1 } });
+          confetti({ particleCount: 95, spread: 75, origin: { y: 0.58 } });
         } catch {}
-      }, 350);
-      return () => window.clearTimeout(timer);
+      }, 650);
+      const t2 = window.setTimeout(() => {
+        try {
+          confetti({ particleCount: 60, angle: 60, spread: 55, origin: { x: 0 } });
+          confetti({ particleCount: 60, angle: 120, spread: 55, origin: { x: 1 } });
+        } catch {}
+      }, 1050);
+      return () => {
+        window.clearTimeout(t1);
+        window.clearTimeout(t2);
+      };
     } catch {}
   }, []);
 
@@ -123,7 +126,7 @@ export const PodiumView: React.FC<Props> = ({
   };
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-[calc(100vh-160px)] w-full max-w-6xl mx-auto p-3 sm:p-5 lg:p-6 animate-fade-in text-center">
+    <div className="flex flex-col items-center justify-center min-h-[calc(100dvh-128px)] w-full max-w-6xl mx-auto p-3 sm:p-5 lg:p-6 animate-fade-in text-center">
       <div className="mb-4 sm:mb-6 flex flex-col items-center">
         <MascotDetail
           variant="full"
@@ -142,19 +145,19 @@ export const PodiumView: React.FC<Props> = ({
         </p>
       </div>
 
-      {/* 3D-style Podium Blocks */}
-      <div className="flex items-end justify-center gap-1.5 sm:gap-5 w-full max-w-4xl mb-8 sm:mb-10 min-h-[15rem] sm:h-76">
+      {/* 3D-style Podium Blocks (Staggered Kahoot Reveal: 3rd -> 2nd -> 1st) */}
+      <div className="flex items-end justify-center gap-2 sm:gap-5 w-full max-w-4xl mb-6 sm:mb-9 min-h-[15rem] sm:h-76">
         {/* 2nd Place */}
         {second && (
-          <div className="flex-1 flex flex-col items-center animate-fade-in" style={{ animationDelay: '200ms' }}>
+          <div className="flex-1 flex flex-col items-center animate-podium-rise" style={{ animationDelay: '350ms' }}>
             <div className="mb-2 sm:mb-2.5 text-center flex flex-col items-center">
               <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-slate-300 text-slate-900 flex items-center justify-center mb-1 shadow">
                 <Medal className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
-              <div className="font-black text-white text-xs sm:text-sm md:text-base lg:text-lg truncate max-w-[90px] sm:max-w-[140px] lg:max-w-[180px]">
+              <div className="font-black text-white text-xs sm:text-sm md:text-base lg:text-lg truncate max-w-[95px] sm:max-w-[140px] lg:max-w-[180px]">
                 {second.name}
               </div>
-              <div className="text-[11px] sm:text-sm text-slate-300 font-bold">{second.points} pts</div>
+              <div className="text-[11px] sm:text-sm text-slate-300 font-bold">{second.points.toLocaleString('pt-BR')} pts</div>
               <div className="inline-flex items-center gap-1 sm:gap-1.5 text-[10px] sm:text-[11px] text-pink-300">
                 <Gift className="w-3 h-3" /> {second.candies} | <Award className="w-3 h-3 text-amber-300" /> {second.chocolates}
               </div>
@@ -167,20 +170,20 @@ export const PodiumView: React.FC<Props> = ({
 
         {/* 1st Place */}
         {first && (
-          <div className="flex-1 flex flex-col items-center scale-105 z-10 animate-fade-in" style={{ animationDelay: '400ms' }}>
+          <div className="flex-1 flex flex-col items-center scale-105 z-10 animate-podium-rise" style={{ animationDelay: '650ms' }}>
             <div className="mb-2 sm:mb-2.5 text-center flex flex-col items-center">
               <div className="w-11 h-11 sm:w-14 sm:h-14 mx-auto rounded-full bg-yellow-400 border-2 border-white flex items-center justify-center text-slate-950 shadow-xl shadow-yellow-400/30 animate-bounce">
                 <Trophy className="w-6 h-6 sm:w-8 sm:h-8 fill-current" />
               </div>
-              <div className="font-black text-yellow-400 text-sm sm:text-base md:text-lg lg:text-xl truncate max-w-[100px] sm:max-w-[160px] lg:max-w-[210px] mt-1.5">
+              <div className="font-black text-yellow-400 text-sm sm:text-base md:text-lg lg:text-xl truncate max-w-[105px] sm:max-w-[160px] lg:max-w-[210px] mt-1.5">
                 {first.name}
               </div>
-              <div className="text-xs sm:text-base text-white font-extrabold">{first.points} pts</div>
+              <div className="text-xs sm:text-base text-white font-extrabold">{first.points.toLocaleString('pt-BR')} pts</div>
               <div className="inline-flex items-center gap-1 sm:gap-1.5 text-[10px] sm:text-xs text-yellow-200 font-bold">
                 <Gift className="w-3 h-3 sm:w-3.5 sm:h-3.5" /> {first.candies} balas • <Award className="w-3 h-3 sm:w-3.5 sm:h-3.5" /> {first.chocolates} choc
               </div>
               {first.participants.length > 0 && (
-                <div className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-bold text-amber-200 truncate max-w-[95px] sm:max-w-[160px] lg:max-w-[200px] mt-0.5">
+                <div className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-bold text-amber-200 truncate max-w-[100px] sm:max-w-[160px] lg:max-w-[200px] mt-0.5">
                   <Trophy className="w-3 h-3 shrink-0" /> {first.participants.map(p => p.name).join(', ')}
                 </div>
               )}
@@ -194,15 +197,15 @@ export const PodiumView: React.FC<Props> = ({
 
         {/* 3rd Place */}
         {third && (
-          <div className="flex-1 flex flex-col items-center animate-fade-in" style={{ animationDelay: '600ms' }}>
+          <div className="flex-1 flex flex-col items-center animate-podium-rise" style={{ animationDelay: '100ms' }}>
             <div className="mb-2 sm:mb-2.5 text-center flex flex-col items-center">
               <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-amber-700 text-amber-100 flex items-center justify-center mb-1 shadow">
                 <Award className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
-              <div className="font-black text-white text-xs sm:text-sm md:text-base lg:text-lg truncate max-w-[90px] sm:max-w-[140px] lg:max-w-[180px]">
+              <div className="font-black text-white text-xs sm:text-sm md:text-base lg:text-lg truncate max-w-[95px] sm:max-w-[140px] lg:max-w-[180px]">
                 {third.name}
               </div>
-              <div className="text-[11px] sm:text-sm text-slate-300 font-bold">{third.points} pts</div>
+              <div className="text-[11px] sm:text-sm text-slate-300 font-bold">{third.points.toLocaleString('pt-BR')} pts</div>
               <div className="inline-flex items-center gap-1 sm:gap-1.5 text-[10px] sm:text-[11px] text-pink-300">
                 <Gift className="w-3 h-3" /> {third.candies} | <Award className="w-3 h-3 text-amber-300" /> {third.chocolates}
               </div>
@@ -215,7 +218,7 @@ export const PodiumView: React.FC<Props> = ({
 
         {/* 4th Place (Honorary) */}
         {fourth && (
-          <div className="hidden sm:flex flex-1 flex-col items-center opacity-85">
+          <div className="hidden sm:flex flex-1 flex-col items-center opacity-85 animate-podium-rise" style={{ animationDelay: '0ms' }}>
             <div className="mb-2.5 text-center flex flex-col items-center">
               <div className="w-8 h-8 rounded-full bg-slate-800 text-slate-300 flex items-center justify-center mb-1">
                 <Medal className="w-4 h-4" />
@@ -223,7 +226,7 @@ export const PodiumView: React.FC<Props> = ({
               <div className="font-bold text-slate-300 text-xs lg:text-sm truncate max-w-[120px] lg:max-w-[150px]">
                 {fourth.name}
               </div>
-              <div className="text-xs text-slate-400 font-semibold">{fourth.points} pts</div>
+              <div className="text-xs text-slate-400 font-semibold">{fourth.points.toLocaleString('pt-BR')} pts</div>
               <div className="inline-flex items-center gap-1 text-[10px] text-pink-300">
                 <Gift className="w-3 h-3" /> {fourth.candies}
               </div>
@@ -235,7 +238,25 @@ export const PodiumView: React.FC<Props> = ({
         )}
       </div>
 
-      {/* Prize Totals Box */}
+      {/* Remaining standings on small screens or >4 teams */}
+      {sorted.length >= 4 && (
+        <div className="w-full max-w-2xl mb-5 flex flex-wrap items-center justify-center gap-2">
+          {sorted.slice(3).map((t, i) => (
+            <div
+              key={t.id}
+              className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900/90 border border-slate-800 text-xs ${
+                i === 0 ? 'sm:hidden' : ''
+              }`}
+            >
+              <span className="font-black text-slate-400">#{i + 4}</span>
+              <span className="font-bold text-white">{t.name}</span>
+              <span className="font-mono font-black text-emerald-400">{t.points.toLocaleString('pt-BR')} pts</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Prize & Match Totals Box */}
       <div className="w-full max-w-2xl glass-card rounded-2xl sm:rounded-3xl p-3 sm:p-5 mb-6 grid grid-cols-3 gap-2 sm:gap-4 shadow-xl">
         <div className="text-center flex flex-col items-center">
           <Gift className="w-5 h-5 sm:w-6 sm:h-6 text-pink-400 mb-1" />

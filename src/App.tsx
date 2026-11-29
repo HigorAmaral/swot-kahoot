@@ -16,6 +16,7 @@ import { ConfirmModal } from './components/ConfirmModal';
 import type { RoomSettings } from './components/RoomConfigModal';
 import { showAlert } from './utils/toast';
 import { shuffleQuestionsAndOptions } from './utils/quizShuffle';
+import { calculateRoundScore, type ScoreBreakdown } from './utils/scoring';
 
 const VerdictView = lazy(() => import('./components/VerdictView').then(m => ({ default: m.VerdictView })));
 const ScoreboardView = lazy(() => import('./components/ScoreboardView').then(m => ({ default: m.ScoreboardView })));
@@ -32,6 +33,7 @@ const QuizAdminModal = lazy(() => import('./components/QuizAdminModal').then(m =
 const CommunityModal = lazy(() => import('./components/CommunityModal').then(m => ({ default: m.CommunityModal })));
 const DynamicGuideModal = lazy(() => import('./components/DynamicGuideModal').then(m => ({ default: m.DynamicGuideModal })));
 const RoomConfigModal = lazy(() => import('./components/RoomConfigModal').then(m => ({ default: m.RoomConfigModal })));
+const PlayerRemoteModal = lazy(() => import('./components/PlayerRemoteModal').then(m => ({ default: m.PlayerRemoteModal })));
 
 const initialTeams: Team[] = [
   {
@@ -165,6 +167,8 @@ export function App() {
   const [isPassed, setIsPassed] = useState<boolean>(false);
   const [isTiebreaker, setIsTiebreaker] = useState<boolean>(false);
   const [lastSelectedIndex, setLastSelectedIndex] = useState<number>(0);
+  const [lastScoreBreakdown, setLastScoreBreakdown] = useState<ScoreBreakdown | null>(null);
+  const [previousTeamsSnapshot, setPreviousTeamsSnapshot] = useState<Team[] | null>(null);
 
   // Round logs & Database status
   const [roundLogs, setRoundLogs] = useState<RoundLog[]>([]);
@@ -192,6 +196,7 @@ export function App() {
   const [isCommunityModalOpen, setIsCommunityModalOpen] = useState(false);
   const [isRoomConfigOpen, setIsRoomConfigOpen] = useState(false);
   const [isDynamicGuideOpen, setIsDynamicGuideOpen] = useState(false);
+  const [isRemoteModalOpen, setIsRemoteModalOpen] = useState(false);
 
   // Unlock Web Audio and start pleasant background music on first user gesture
   useEffect(() => {
@@ -885,18 +890,23 @@ export function App() {
     powerUps?: { usedFiftyFifty?: boolean; doublePoints?: boolean; shield?: boolean }
   ) => {
     setLastSelectedIndex(selectedIdx);
+    setPreviousTeamsSnapshot(teams.map(t => ({ ...t })));
     const isCorrect = selectedIdx === currentQuestion.correctIndex;
     const isFinalDouble = !isTiebreaker && questions.length > 1 && currentQuestionIndex === questions.length - 1;
-    const multiplier = (isFinalDouble ? 2 : 1) * (powerUps?.doublePoints ? 2 : 1);
-    const speedBonus = isCorrect ? Math.round((timeLeft / Math.max(questionDuration, 1)) * 200) : 0;
     const currentTeam = teams.find(t => t.id === answeringTeamId);
-    const nextStreak = isCorrect
-      ? (currentTeam?.streak || 0) + 1
-      : powerUps?.shield
-      ? currentTeam?.streak || 0
-      : 0;
-    const streakBonus = isCorrect && nextStreak >= 2 ? Math.min(400, (nextStreak - 1) * 100) : 0;
-    const pointsAwarded = isCorrect ? (pointsPerCorrect + speedBonus + streakBonus) * multiplier : 0;
+    const breakdown = calculateRoundScore({
+      isCorrect,
+      pointsPerCorrect,
+      timeLeft,
+      questionDuration,
+      currentStreak: currentTeam?.streak || 0,
+      isFinalDouble,
+      usedDoublePoints: powerUps?.doublePoints,
+      usedShield: powerUps?.shield,
+    });
+    setLastScoreBreakdown(breakdown);
+    const nextStreak = breakdown.nextStreak;
+    const pointsAwarded = breakdown.totalPoints;
 
     const updatedTeams = teams.map(t => {
       if (t.id === answeringTeamId) {
@@ -1110,46 +1120,12 @@ export function App() {
     setCurrentQuestionIndex(0);
     setIsPassed(false);
     setIsTiebreaker(false);
+    setLastScoreBreakdown(null);
+    setPreviousTeamsSnapshot(null);
     setStage('intro');
     mainRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
-
-  // Report per-Kahoot run progress & winner to DB
-  useEffect(() => {
-    if (!currentUser || !activeQuizInfo?.shareCode) return;
-    if (stage === 'intro' && roundLogs.length === 0) return;
-
-    const declaredWinner = teams.find(t => t.isWinner);
-    const topTeam = [...teams].sort((a, b) => b.points - a.points)[0];
-    const isFinished = stage === 'podium' || Boolean(declaredWinner);
-    const winnerTeam = isFinished ? (declaredWinner || topTeam) : undefined;
-
-    dbService.reportQuizRun({
-      shareCode: activeQuizInfo.shareCode,
-      sessionId,
-      playerUsername: currentUser.username,
-      playerName: currentUser.displayName,
-      playerAvatar: currentUser.avatar,
-      status: isFinished ? 'finished' : 'playing',
-      currentQuestion: Math.min(currentQuestionIndex + 1, questions.length),
-      totalQuestions: questions.length,
-      winnerTeamName: winnerTeam ? winnerTeam.name : undefined,
-      winnerPoints: winnerTeam ? winnerTeam.points : undefined,
-      winnerMembers: winnerTeam
-        ? winnerTeam.participants.map(p => p.name).join(', ')
-        : undefined,
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    currentUser?.username,
-    activeQuizInfo?.shareCode,
-    stage,
-    currentQuestionIndex,
-    questions.length,
-    sessionId,
-    roundLogs.length,
-  ]);
 
   if (!currentUser) {
     return (
@@ -1164,6 +1140,8 @@ export function App() {
     );
   }
 
+  const isPlaying = stage !== 'intro';
+
   return (
     <div className="min-h-screen lg:h-screen bg-grid-pattern text-white flex flex-col font-sans select-none overflow-x-hidden lg:overflow-hidden">
       <AlertToast />
@@ -1175,14 +1153,30 @@ export function App() {
         onOpenMyQuizzesModal={() => setIsMyQuizzesModalOpen(true)}
         onOpenCommunityModal={() => setIsCommunityModalOpen(true)}
         onOpenProfileModal={() => setIsProfileModalOpen(true)}
+        onOpenRemoteModal={() => setIsRemoteModalOpen(true)}
+        onGoHome={() => {
+          if (stage !== 'intro') {
+            dbService.setStage(sessionId, 'intro');
+            setStage('intro');
+          }
+          mainRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        isPlaying={isPlaying}
+        sessionId={sessionId}
         currentUser={currentUser}
         onLogoutUser={handleLogoutUser}
         isAdmin={isAdmin}
       />
 
-      {/* Main Body + Right Sidebar */}
+      {/* Main Body + Right Sidebar (Sidebar auto-hides during active Kahoot gameplay for full-screen focus) */}
       <div className="flex-1 min-h-0 flex w-full">
-        <main ref={mainRef} className="flex-1 min-w-0 w-full min-h-0 lg:overflow-y-auto flex flex-col items-center p-2.5 pb-24 sm:p-4 sm:pb-6 lg:p-6">
+        <main
+          ref={mainRef}
+          className={`flex-1 min-w-0 w-full min-h-0 lg:overflow-y-auto flex flex-col items-center p-2.5 sm:p-4 sm:pb-6 lg:p-6 ${
+            isPlaying ? 'pb-6' : 'pb-24'
+          }`}
+        >
           <div className="w-full my-auto flex flex-col items-center">
         {stage === 'intro' && (
           <IntroSetupView
@@ -1274,6 +1268,7 @@ export function App() {
             onSelectAnsweringTeam={(teamId) => {
               setAnsweringTeamId(teamId);
             }}
+            onOpenRemote={() => setIsRemoteModalOpen(true)}
             sessionId={sessionId}
           />
         )}
@@ -1308,6 +1303,7 @@ export function App() {
               question={currentQuestion}
               selectedIndex={lastSelectedIndex}
               pointsAwarded={roundLogs[0]?.pointsAwarded}
+              scoreBreakdown={lastScoreBreakdown}
               answeringTeam={answeringTeam}
               disputeWinnerTeam={disputeWinnerTeam}
               isPassed={isPassed}
@@ -1322,6 +1318,7 @@ export function App() {
           {stage === 'scoreboard' && (
             <ScoreboardView
               teams={teams}
+              previousTeams={previousTeamsSnapshot}
               questionNumber={currentQuestionIndex + 1}
               totalQuestions={questions.length}
               onNextQuestion={handleNextQuestion}
@@ -1340,29 +1337,33 @@ export function App() {
           )}
         </Suspense>
 
-            {/* Mobile Footer Credit (above MobileBottomNav) */}
-            <div className="sm:hidden mt-6 pt-4 border-t border-slate-800/80 text-center text-[11px] text-slate-400 space-y-1">
-              <p>
-                Desenvolvido por <strong className="text-emerald-400">Higor Amaral</strong>
-              </p>
-              <p className="text-[10px] text-slate-500">
-                © {new Date().getFullYear()} ArenaQuiz • Todos os direitos reservados • Licença MIT
-              </p>
-            </div>
+            {/* Mobile Footer Credit (visible in lobby above MobileBottomNav) */}
+            {!isPlaying && (
+              <div className="sm:hidden mt-6 pt-4 border-t border-slate-800/80 text-center text-[11px] text-slate-400 space-y-1">
+                <p>
+                  Desenvolvido por <strong className="text-emerald-400">Higor Amaral</strong>
+                </p>
+                <p className="text-[10px] text-slate-500">
+                  © {new Date().getFullYear()} ArenaQuiz • Todos os direitos reservados • Licença MIT
+                </p>
+              </div>
+            )}
           </div>
         </main>
 
-        <RightKahootsSidebar
-          currentUser={currentUser}
-          activeShareCode={activeQuizInfo?.shareCode}
-          refreshKey={quizzesRefreshKey}
-          onLoadQuiz={(qs, title, shareCode) => handleSaveQuestions(qs, title, shareCode)}
-          onOpenCreator={() => setIsCreatorModalOpen(true)}
-          onOpenShareModal={() => setIsMyQuizzesModalOpen(true)}
-          onOpenQuizAdmin={setManagingQuiz}
-          mobileOpen={isMobileKahootsOpen}
-          onMobileOpenChange={setIsMobileKahootsOpen}
-        />
+        {!isPlaying && (
+          <RightKahootsSidebar
+            currentUser={currentUser}
+            activeShareCode={activeQuizInfo?.shareCode}
+            refreshKey={quizzesRefreshKey}
+            onLoadQuiz={(qs, title, shareCode) => handleSaveQuestions(qs, title, shareCode)}
+            onOpenCreator={() => setIsCreatorModalOpen(true)}
+            onOpenShareModal={() => setIsMyQuizzesModalOpen(true)}
+            onOpenQuizAdmin={setManagingQuiz}
+            mobileOpen={isMobileKahootsOpen}
+            onMobileOpenChange={setIsMobileKahootsOpen}
+          />
+        )}
       </div>
 
       {/* Modals (Lazy Loaded) */}
@@ -1514,6 +1515,18 @@ export function App() {
             onApplySettings={handleApplyRoomSettings}
           />
         )}
+
+        {isRemoteModalOpen && (
+          <PlayerRemoteModal
+            isOpen={isRemoteModalOpen}
+            onClose={() => setIsRemoteModalOpen(false)}
+            sessionId={sessionId}
+            teams={teams}
+            currentUser={currentUser}
+            currentQuestion={currentQuestion}
+            stage={stage}
+          />
+        )}
       </Suspense>
 
       {/* Footer (Desktop / Tablet) */}
@@ -1546,20 +1559,22 @@ export function App() {
         )}
       </footer>
 
-      {/* Mobile Bottom App Navigation */}
-      <MobileBottomNav
-        onGoHome={() => {
-          setIsMobileKahootsOpen(false);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-          mainRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
-        onOpenCreatorModal={() => setIsCreatorModalOpen(true)}
-        onOpenKahootsDrawer={() => setIsMobileKahootsOpen(true)}
-        onOpenMyQuizzesModal={() => setIsMyQuizzesModalOpen(true)}
-        onOpenCommunityModal={() => setIsCommunityModalOpen(true)}
-        onOpenAdminModal={handleOpenAdmin}
-        isAdmin={isAdmin}
-      />
+      {/* Mobile Bottom App Navigation (hidden during active quiz for maximum touch area) */}
+      {!isPlaying && (
+        <MobileBottomNav
+          onGoHome={() => {
+            setIsMobileKahootsOpen(false);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            mainRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          onOpenCreatorModal={() => setIsCreatorModalOpen(true)}
+          onOpenKahootsDrawer={() => setIsMobileKahootsOpen(true)}
+          onOpenMyQuizzesModal={() => setIsMyQuizzesModalOpen(true)}
+          onOpenCommunityModal={() => setIsCommunityModalOpen(true)}
+          onOpenAdminModal={handleOpenAdmin}
+          isAdmin={isAdmin}
+        />
+      )}
     </div>
   );
 }

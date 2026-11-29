@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { UserAccount } from '../types';
 import { sound } from '../utils/sound';
-import { Volume2, VolumeX, Maximize2, ShieldAlert, Sparkles, Share2, LogOut, Download, Music, Globe, Menu, X } from 'lucide-react';
+import { Volume2, VolumeX, Maximize2, ShieldAlert, Sparkles, Share2, LogOut, Download, Music, Globe, Menu, X, Smartphone, KeyRound } from 'lucide-react';
 import { usePwaInstall } from '../hooks/usePwaInstall';
 import { MascotDetail } from './ArenaMascot';
 
@@ -11,6 +11,10 @@ interface Props {
   onOpenMyQuizzesModal: () => void;
   onOpenCommunityModal: () => void;
   onOpenProfileModal: () => void;
+  onOpenRemoteModal?: () => void;
+  onGoHome?: () => void;
+  isPlaying?: boolean;
+  sessionId?: string;
   currentUser: UserAccount;
   onLogoutUser: () => void;
   isAdmin: boolean;
@@ -22,6 +26,10 @@ export const HostHeader: React.FC<Props> = ({
   onOpenMyQuizzesModal,
   onOpenCommunityModal,
   onOpenProfileModal,
+  onOpenRemoteModal,
+  onGoHome,
+  isPlaying = false,
+  sessionId,
   currentUser,
   onLogoutUser,
   isAdmin,
@@ -64,12 +72,25 @@ export const HostHeader: React.FC<Props> = ({
   return (
     <header className="w-full bg-[#090d16]/90 backdrop-blur-xl border-b border-slate-800/80 shadow-[0_8px_30px_rgba(0,0,0,0.4)] px-3 sm:px-6 lg:px-8 pt-[max(0.625rem,env(safe-area-inset-top))] pb-2.5 sm:py-3 sticky top-0 z-40 shrink-0">
       <div className="w-full max-w-[1680px] mx-auto flex items-center justify-between gap-2 sm:gap-4">
-        {/* Logo / Title */}
-        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-          <MascotDetail variant="face" size="sm" className="shrink-0" />
-          <span className="font-black text-base sm:text-xl lg:text-2xl text-white tracking-tight whitespace-nowrap">
-            Arena<span className="bg-gradient-to-r from-emerald-400 to-cyan-400 bg-clip-text text-transparent">Quiz</span>
-          </span>
+        {/* Logo / Title + Live PIN when playing */}
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0 min-w-0">
+          <button
+            type="button"
+            onClick={onGoHome}
+            className="flex items-center gap-2 sm:gap-2.5 shrink-0 text-left group focus:outline-none"
+            title={isPlaying ? 'Voltar para o Lobby da Sala' : 'ArenaQuiz'}
+          >
+            <MascotDetail variant="face" size="sm" className="shrink-0 group-hover:scale-105 transition-transform" />
+            <span className="font-black text-base sm:text-xl lg:text-2xl text-white tracking-tight whitespace-nowrap">
+              Arena<span className="bg-gradient-to-r from-emerald-400 to-cyan-400 bg-clip-text text-transparent">Quiz</span>
+            </span>
+          </button>
+          {isPlaying && sessionId && (
+            <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-900/90 border border-amber-400/35 text-[11px] font-black text-amber-300 tracking-wider">
+              <KeyRound className="w-3 h-3 text-amber-400" />
+              PIN: {sessionId}
+            </span>
+          )}
         </div>
 
         {/* Utility Actions */}
@@ -85,6 +106,18 @@ export const HostHeader: React.FC<Props> = ({
               <Sparkles className="w-3.5 h-3.5 shrink-0" />
               <span>Criar Quiz</span>
             </button>
+
+            {/* Remote Controller Button */}
+            {onOpenRemoteModal && (
+              <button
+                onClick={onOpenRemoteModal}
+                className="flex items-center gap-1.5 px-2.5 lg:px-3 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 text-cyan-200 text-xs font-bold transition active:scale-95 whitespace-nowrap"
+                title="Abrir Controle Mobile estilo Kahoot (▲ ◆ ● ■)"
+              >
+                <Smartphone className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+                <span className="hidden xl:inline">Controle</span>
+              </button>
+            )}
 
             {/* Community Button */}
             <button
@@ -246,6 +279,18 @@ export const HostHeader: React.FC<Props> = ({
               <Sparkles className="w-3.5 h-3.5" />
               <span>Criar Quiz</span>
             </button>
+            {onOpenRemoteModal && (
+              <button
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onOpenRemoteModal();
+                }}
+                className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 text-cyan-200 text-xs font-black transition"
+              >
+                <Smartphone className="w-3.5 h-3.5 text-cyan-300" />
+                <span>Controle Mobile</span>
+              </button>
+            )}
             <button
               onClick={() => {
                 setMobileMenuOpen(false);

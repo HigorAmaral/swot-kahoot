@@ -265,6 +265,39 @@ class SoundManager {
     this.playTone(urgent ? 880 : 440, 0.05, 'square', urgent ? 0.2 : 0.08);
   }
 
+  // Sound: 3-2-1-GO Kahoot Intro Countdown Beep
+  public playCountdownBeep(go = false) {
+    if (this.isMuted) return;
+    this.initCtx();
+    if (!this.ctx) return;
+    if (go) {
+      this.playTone(880, 0.12, 'triangle', 0.22);
+      setTimeout(() => this.playTone(1318.5, 0.24, 'triangle', 0.24), 85);
+    } else {
+      this.playTone(587.33, 0.11, 'triangle', 0.18);
+    }
+  }
+
+  // Sound: Podium Champion Fanfare
+  public playPodiumFanfare() {
+    if (this.isMuted) return;
+    this.initCtx();
+    if (!this.ctx) return;
+    const notes = [
+      { f: 523.25, d: 0.14, delay: 0 },
+      { f: 659.25, d: 0.14, delay: 110 },
+      { f: 783.99, d: 0.16, delay: 220 },
+      { f: 1046.5, d: 0.22, delay: 330 },
+      { f: 783.99, d: 0.14, delay: 500 },
+      { f: 1046.5, d: 0.55, delay: 620 },
+    ];
+    notes.forEach(({ f, d, delay }) => {
+      setTimeout(() => {
+        this.playTone(f, d, 'triangle', 0.22);
+      }, delay);
+    });
+  }
+
   // Play real human-composed MP3 background music
   public startLobbyMusic() {
     if (this.isMuted || !this.isMusicEnabled) return;

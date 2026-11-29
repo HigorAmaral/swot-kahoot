@@ -2,13 +2,15 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Question } from '../data/questions';
 import { Team, GamePlayMode } from '../types';
 import { sound } from '../utils/sound';
-import { CheckCircle2, XCircle, Award, Sparkles, ArrowRight, HelpCircle, Gift, Zap } from 'lucide-react';
+import type { ScoreBreakdown } from '../utils/scoring';
+import { CheckCircle2, XCircle, Award, ArrowRight, HelpCircle, Gift, Zap, Flame, Shield } from 'lucide-react';
 import { MascotDetail } from './ArenaMascot';
 
 interface Props {
   question: Question;
   selectedIndex: number; // -1 for timeout
   pointsAwarded?: number;
+  scoreBreakdown?: ScoreBreakdown | null;
   answeringTeam: Team;
   disputeWinnerTeam: Team;
   isPassed: boolean;
@@ -23,6 +25,7 @@ export const VerdictView: React.FC<Props> = ({
   question,
   selectedIndex,
   pointsAwarded,
+  scoreBreakdown,
   answeringTeam,
   disputeWinnerTeam,
   isPassed,
@@ -34,7 +37,8 @@ export const VerdictView: React.FC<Props> = ({
 }) => {
   const isCorrect = selectedIndex === question.correctIndex;
   const isTimeout = selectedIndex === -1;
-  const [brindeAwarded, setBrindeAwarded] = useState<'candy' | 'chocolate' | null>(null);
+  const [brindeAwarded, setBrindeAwarded] = useState<'candy' | 'chocolate' | null>(isCorrect ? 'candy' : null);
+  const [extraCount, setExtraCount] = useState(0);
   const [awardedExtraIds, setAwardedExtraIds] = useState<number[]>([]);
   const hasPlayedRef = useRef(false);
 
@@ -44,16 +48,14 @@ export const VerdictView: React.FC<Props> = ({
 
     if (isCorrect) {
       sound.playCorrect();
-      // Auto award candy on correct
-      setBrindeAwarded('candy');
-      onAwardBrinde(answeringTeam.id, 'candy');
     } else {
       sound.playWrong();
     }
-  }, [isCorrect, answeringTeam.id, onAwardBrinde]);
+  }, [isCorrect]);
 
   const handleManualBrinde = (type: 'candy' | 'chocolate') => {
     setBrindeAwarded(type);
+    setExtraCount(prev => prev + 1);
     sound.playCandyChime();
     onAwardBrinde(answeringTeam.id, type);
   };
@@ -72,10 +74,12 @@ export const VerdictView: React.FC<Props> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onContinue]);
 
+  const totalPointsShown = scoreBreakdown?.totalPoints ?? pointsAwarded ?? 0;
+
   return (
-    <div className="flex flex-col items-center justify-center min-h-[calc(100dvh-160px)] w-full max-w-6xl mx-auto p-3 sm:p-5 lg:p-6 animate-fade-in">
+    <div className="flex flex-col items-center justify-center min-h-[calc(100dvh-128px)] w-full max-w-6xl mx-auto p-2.5 sm:p-5 lg:p-6 animate-fade-in">
       {/* Result Banner */}
-      <div className={`w-full p-4 sm:p-6 md:p-8 rounded-2xl sm:rounded-3xl border-2 text-center shadow-2xl mb-6 transform transition-all ${
+      <div className={`w-full p-4 sm:p-6 md:p-8 rounded-2xl sm:rounded-3xl border-2 text-center shadow-2xl mb-5 sm:mb-6 transform transition-all ${
         isCorrect
           ? 'bg-gradient-to-b from-emerald-950/85 to-slate-950/95 border-emerald-400/80 ring-4 ring-emerald-500/20'
           : 'bg-gradient-to-b from-rose-950/85 to-slate-950/95 border-rose-500/80 ring-4 ring-rose-500/20'
@@ -97,11 +101,11 @@ export const VerdictView: React.FC<Props> = ({
           </h2>
         </div>
 
-        <p className="text-base sm:text-lg md:text-xl font-bold text-slate-200 mt-1">
+        <p className="text-sm sm:text-lg md:text-xl font-bold text-slate-200 mt-1">
           {isCorrect ? (
             <span>
               A equipe <strong className="text-emerald-300 underline">{answeringTeam.name}</strong> faturou{' '}
-              <strong>{(pointsAwarded ?? 1000).toLocaleString('pt-BR')} pontos</strong> e garantiu o brinde!
+              <strong className="text-amber-300">+{totalPointsShown.toLocaleString('pt-BR')} pontos</strong> e garantiu o brinde!
             </span>
           ) : (
             <span>
@@ -109,6 +113,40 @@ export const VerdictView: React.FC<Props> = ({
             </span>
           )}
         </p>
+
+        {/* Kahoot-style Score Breakdown Pills */}
+        {isCorrect && scoreBreakdown && (
+          <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2 animate-score-pop">
+            <span className="px-3 py-1 rounded-xl bg-slate-900/90 border border-slate-700 text-xs font-extrabold text-slate-200">
+              Base: +{scoreBreakdown.basePoints.toLocaleString('pt-BR')}
+            </span>
+            {scoreBreakdown.speedBonus > 0 && (
+              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-cyan-500/15 border border-cyan-400/40 text-xs font-extrabold text-cyan-200">
+                <Zap className="w-3.5 h-3.5 text-cyan-300" />
+                Velocidade: +{scoreBreakdown.speedBonus}
+              </span>
+            )}
+            {scoreBreakdown.streakBonus > 0 && (
+              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-orange-500/20 border border-orange-400/50 text-xs font-extrabold text-orange-200">
+                <Flame className="w-3.5 h-3.5 text-orange-300" />
+                Combo x{scoreBreakdown.nextStreak}: +{scoreBreakdown.streakBonus}
+              </span>
+            )}
+            {scoreBreakdown.multiplier > 1 && (
+              <span className="px-3 py-1 rounded-xl bg-amber-400 text-slate-950 text-xs font-black shadow">
+                Multiplicador {scoreBreakdown.multiplier}x!
+              </span>
+            )}
+          </div>
+        )}
+
+        {/* Shield Protection Notice */}
+        {!isCorrect && scoreBreakdown?.shieldProtected && (
+          <div className="mt-3 inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-cyan-500/20 border border-cyan-400 text-cyan-200 text-xs sm:text-sm font-bold animate-score-pop">
+            <Shield className="w-4 h-4 shrink-0 text-cyan-300" />
+            <span>Power-Up Escudo ativado! O combo x{scoreBreakdown.nextStreak} da equipe foi preservado.</span>
+          </div>
+        )}
 
         {/* Special Passed question bonus */}
         {isPassed && !isCorrect && (
@@ -118,33 +156,33 @@ export const VerdictView: React.FC<Props> = ({
           </div>
         )}
 
-        {/* Brinde (Candy / Chocolate) Delivery Animation */}
-        <div className="mt-5 sm:mt-6 flex flex-col items-center">
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 px-4 sm:px-6 py-3 rounded-2xl bg-slate-900/90 border-2 border-yellow-400 shadow-xl w-full sm:w-auto max-w-full">
+        {/* Brinde (Candy / Chocolate) Delivery Controls */}
+        <div className="mt-4 sm:mt-6 flex flex-col items-center">
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 px-4 sm:px-6 py-3 rounded-2xl bg-slate-900/90 border-2 border-yellow-400/80 shadow-xl w-full sm:w-auto max-w-full">
             <Gift className="w-6 h-6 text-yellow-400 animate-bounce shrink-0" />
             <div className="text-center sm:text-left">
               <div className="text-[11px] sm:text-xs font-black uppercase text-yellow-400 tracking-wider">
-                Mesa / Grupo de Comando: Entregar Brinde Físico!
+                Mesa / Grupo de Comando: Brinde Físico
               </div>
               <div className="text-xs sm:text-sm font-extrabold text-white">
                 {brindeAwarded === 'chocolate'
-                  ? '1 Chocolate entregue!'
+                  ? `Chocolate entregue!${extraCount > 0 ? ` (+${extraCount} extra)` : ''}`
                   : brindeAwarded === 'candy'
-                  ? '1 Bala entregue para a equipe!'
-                  : 'Toque abaixo se desejar entregar um brinde'}
+                  ? `1 Bala garantida para a equipe!${extraCount > 0 ? ` (+${extraCount} extra)` : ''}`
+                  : 'Toque ao lado se desejar entregar um brinde bônus'}
               </div>
             </div>
             <div className="flex flex-wrap justify-center gap-1.5 sm:ml-2">
               <button
                 onClick={() => handleManualBrinde('candy')}
-                className="px-2.5 py-1.5 rounded-lg bg-pink-600 hover:bg-pink-500 text-xs font-bold text-white transition flex items-center gap-1"
-                title="Entregar mais uma bala"
+                className="px-3 py-1.5 rounded-lg bg-pink-600 hover:bg-pink-500 text-xs font-bold text-white transition flex items-center gap-1 active:scale-95"
+                title="Entregar bala extra"
               >
                 <Gift className="w-3.5 h-3.5" /> +Bala
               </button>
               <button
                 onClick={() => handleManualBrinde('chocolate')}
-                className="px-2.5 py-1.5 rounded-lg bg-amber-700 hover:bg-amber-600 text-xs font-bold text-white transition flex items-center gap-1"
+                className="px-3 py-1.5 rounded-lg bg-amber-700 hover:bg-amber-600 text-xs font-bold text-white transition flex items-center gap-1 active:scale-95"
                 title="Entregar um chocolate"
               >
                 <Award className="w-3.5 h-3.5" /> +Chocolate
@@ -155,7 +193,7 @@ export const VerdictView: React.FC<Props> = ({
       </div>
 
       {/* Answer Options Overview showing which was right */}
-      <div className="w-full grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
+      <div className="w-full grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3 mb-5 sm:mb-6">
         {question.options.map((opt, idx) => {
           const isThisCorrect = idx === question.correctIndex;
           const wasSelected = idx === selectedIndex;
@@ -163,23 +201,30 @@ export const VerdictView: React.FC<Props> = ({
           return (
             <div
               key={idx}
-              className={`p-4 rounded-xl border-2 flex items-center justify-between font-bold text-white transition-all ${
+              className={`p-3.5 sm:p-4 rounded-2xl border-2 flex items-center justify-between gap-2 font-bold text-white transition-all ${
                 isThisCorrect
                   ? 'bg-emerald-600/90 border-emerald-300 ring-2 ring-white shadow-lg'
                   : wasSelected
-                  ? 'bg-rose-900/60 border-rose-500 opacity-80 line-through'
-                  : 'bg-slate-800/60 border-slate-700 opacity-40'
+                  ? 'bg-rose-900/70 border-rose-500 opacity-90'
+                  : 'bg-slate-800/60 border-slate-700 opacity-45'
               }`}
             >
-              <div className="flex items-center gap-3">
-                <span className="w-7 h-7 rounded-lg bg-black/30 flex items-center justify-center text-xs font-black">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="w-7 h-7 rounded-lg bg-black/30 flex items-center justify-center text-xs font-black shrink-0">
                   {idx === 0 ? '▲' : idx === 1 ? '◆' : idx === 2 ? '●' : '■'}
                 </span>
-                <span className="text-base">{opt.text}</span>
+                <span className={`text-sm sm:text-base leading-snug ${wasSelected && !isThisCorrect ? 'line-through' : ''}`}>
+                  {opt.text}
+                </span>
               </div>
               {isThisCorrect && (
-                <span className="px-2.5 py-1 rounded bg-white text-emerald-900 text-xs font-black uppercase flex items-center gap-1">
+                <span className="px-2.5 py-1 rounded-lg bg-white text-emerald-900 text-[11px] font-black uppercase flex items-center gap-1 shrink-0">
                   <CheckCircle2 className="w-3.5 h-3.5" /> Correta
+                </span>
+              )}
+              {wasSelected && !isThisCorrect && (
+                <span className="px-2.5 py-1 rounded-lg bg-rose-500/30 border border-rose-300/50 text-rose-100 text-[10px] font-black uppercase shrink-0">
+                  Marcada
                 </span>
               )}
             </div>
@@ -188,11 +233,11 @@ export const VerdictView: React.FC<Props> = ({
       </div>
 
       {/* Educational Explanation Box for Presentation */}
-      <div className="w-full bg-slate-800/90 border-2 border-cyan-500/40 rounded-2xl p-6 shadow-xl mb-6">
-        <div className="flex items-center gap-2 text-cyan-400 font-extrabold text-sm uppercase tracking-wider mb-2">
+      <div className="w-full bg-slate-800/90 border-2 border-cyan-500/40 rounded-2xl p-4 sm:p-6 shadow-xl mb-5 sm:mb-6">
+        <div className="flex items-center gap-2 text-cyan-400 font-extrabold text-xs sm:text-sm uppercase tracking-wider mb-2">
           <HelpCircle className="w-4 h-4" /> Explicação da Resposta
         </div>
-        <p className="text-slate-200 text-base md:text-lg leading-relaxed font-medium">
+        <p className="text-slate-200 text-sm sm:text-base md:text-lg leading-relaxed font-medium">
           {question.explanation}
         </p>
         <div className="mt-3 pt-3 border-t border-slate-700/60 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
@@ -202,11 +247,11 @@ export const VerdictView: React.FC<Props> = ({
       </div>
 
       {/* Grupo de Comando Actions */}
-      <div className="w-full flex flex-wrap items-center justify-between gap-4">
+      <div className="w-full flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-between gap-3 sm:gap-4">
         {/* If team missed, allow Grupo de Comando to pass to another team in room */}
         {!isCorrect && (
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-slate-400 font-bold">Repassar para outra equipe da sala:</span>
+            <span className="text-xs text-slate-400 font-bold">Repassar ponto para outra equipe:</span>
             {allTeams.filter(t => t.id !== answeringTeam.id).map(other => {
               const alreadyAwarded = awardedExtraIds.includes(other.id);
               return (
@@ -259,12 +304,16 @@ export const VerdictView: React.FC<Props> = ({
 
         <button
           onClick={onContinue}
-          className="ml-auto px-8 py-3.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-black text-lg shadow-xl flex items-center gap-2 transform transition active:scale-95"
+          className="sm:ml-auto justify-center px-8 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 hover:brightness-110 text-slate-950 font-black text-base sm:text-lg shadow-xl flex items-center gap-2 transform transition active:scale-95"
         >
           <span>Ver Placar da Sala</span>
           <ArrowRight className="w-5 h-5" />
         </button>
       </div>
+      <p className="hidden md:block mt-3 text-[11px] text-slate-400 font-semibold">
+        Atalho no PC: pressione <strong className="text-slate-200">Espaço</strong>, <strong className="text-slate-200">Enter</strong> ou <strong className="text-slate-200">→</strong> para ver o placar
+      </p>
     </div>
   );
 };
+
